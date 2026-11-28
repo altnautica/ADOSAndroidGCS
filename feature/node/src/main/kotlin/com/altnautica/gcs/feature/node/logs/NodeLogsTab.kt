@@ -107,11 +107,13 @@ fun NodeLogsContent(
         when {
             state.problem != null -> ProblemState(state.problem, onRefresh)
             state.loading && state.entries.isEmpty() -> LoadingState(stringResource(R.string.node_loading))
-            state.entries.isEmpty() -> EmptyState(
+            state.showsNoMatches -> EmptyState(
                 icon = Icons.Outlined.Search,
                 title = stringResource(R.string.node_logs_empty_title),
                 message = stringResource(R.string.node_logs_empty_message),
             )
+            // Store off: the store-off note above is the whole answer.
+            state.entries.isEmpty() -> Unit
             else -> SelectionContainer {
                 LazyColumn(contentPadding = PaddingValues(AdosSpacing.S4), verticalArrangement = Arrangement.spacedBy(AdosSpacing.S2)) {
                     items(state.entries, key = { e -> e.seq ?: e.hashCode().toLong() }) { e -> LogRow(e) }

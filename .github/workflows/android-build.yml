@@ -9,6 +9,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
 
     steps:
       - name: Checkout
@@ -53,3 +54,59 @@ jobs:
           path: |
             **/build/reports/
           retention-days: 7
+
+  agent-contract:
+    name: Agent contract (client routes and generated mirrors)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # The agent owns the route table every call in this app must resolve
+      # against. Its own CI compares them only on an agent push, so a route
+      # called here that the agent never served would merge green. Both trees
+      # are checked out side by side; the agent at its latest release tag.
+      - uses: actions/checkout@v4
+        with:
+          path: ADOSAndroidGCS
+
+      - name: Check out the agent at its latest release tag
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none https://github.com/altnautica/ADOSDroneAgent ADOSDroneAgent
+          tag="$(git -C ADOSDroneAgent tag --list 'v*' --sort=-v:refname | head -1)"
+          [ -n "${tag}" ] || { echo "FAIL: the agent has no v* tag"; exit 1; }
+          git -C ADOSDroneAgent checkout --quiet "${tag}"
+          echo "agent ${tag}"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Every agent call in this app resolves against the agent's route table
+        run: python ADOSDroneAgent/scripts/check-api-surface.py --require android
+
+      - name: Generated mirrors match the agent's codegen
+        run: |
+          set -uo pipefail
+          MANIFEST=ADOSDroneAgent/crates/ados-capabilities-codegen/android-mirror.sha256
+          if [ ! -f "${MANIFEST}" ]; then
+            echo "skip: this agent release carries no android-mirror.sha256 yet"
+            exit 0
+          fi
+          # This tree's hash rows only: GNU sha256sum -c treats the comment
+          # lines as malformed. The paths are relative to the parent of both
+          # checkouts.
+          grep -E '^[0-9a-f]{64}  ADOSAndroidGCS/' "${MANIFEST}" > mirror-rows.sha256 || true
+          rows="$(grep -c . mirror-rows.sha256 || true)"
+          if [ "${rows:-0}" -lt 1 ]; then
+            echo "FAIL: no ADOSAndroidGCS hash rows parsed from ${MANIFEST}; this job stopped measuring anything."
+            exit 1
+          fi
+          echo "checking ${rows} mirrored file(s)"
+          if ! sha256sum -c mirror-rows.sha256; then
+            echo
+            echo "FAIL: a generated or vendored file differs from what the agent's codegen produces."
+            echo "  Never edit these by hand: regenerate in the agent repo"
+            echo "  (cargo run -p ados-capabilities-codegen) and commit the output here."
+            exit 1
+          fi
+          echo "PASS: every mirrored file matches"

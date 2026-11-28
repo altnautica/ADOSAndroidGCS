@@ -1,8 +1,6 @@
 package com.altnautica.gcs.feature.cockpit.band
 
-import com.altnautica.gcs.core.agent.model.BatteryHealth
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.intOrNull
+import com.altnautica.gcs.core.agent.model.api.BatteryHealth
 
 /**
  * The return reserve the agent's battery engine reads from the flight controller: the
@@ -16,11 +14,10 @@ data class BatteryReserve(val reservePct: Int?, val toReserveS: Int?) {
 
         /** The reserve from a battery engine answer; null when the engine is off or stale. */
         fun from(health: BatteryHealth?): BatteryReserve? {
-            if (health == null || health.enabled == false || health.stale == true) return null
-            val pct = (health.thresholds?.get("reserve_percent") as? JsonPrimitive)?.intOrNull?.takeIf { it in 1..99 }
-            val eta = health.packs.firstOrNull { it.stale != true }?.prediction?.etaS
-                ?.takeIf { it >= 0 && pct != null }?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt()
-            if (pct == null) return null
+            if (health == null || !health.enabled || health.stale) return null
+            val pct = health.thresholds.reservePercent.takeIf { it in 1..99 }?.toInt() ?: return null
+            val eta = health.packs.firstOrNull { !it.stale }?.prediction?.etaS
+                ?.takeIf { it >= 0 }?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt()
             return BatteryReserve(pct, eta)
         }
     }

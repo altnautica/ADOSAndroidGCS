@@ -25,21 +25,6 @@ data class PairingInfo(
     val role: String? = null,
 )
 
-/** Body of `POST /api/pairing/claim`. */
-@Serializable
-data class ClaimRequest(
-    @SerialName("user_id") val userId: String,
-)
-
-/** Success body of `POST /api/pairing/claim`. */
-@Serializable
-data class ClaimResponse(
-    @SerialName("api_key") val apiKey: String,
-    @SerialName("device_id") val deviceId: String? = null,
-    val name: String? = null,
-    @SerialName("mdns_host") val mdnsHost: String? = null,
-)
-
 /** Success body of `POST /api/pairing/unpair`. */
 @Serializable
 data class UnpairResponse(

@@ -4,7 +4,7 @@ import android.util.Log
 import com.altnautica.gcs.core.agent.discovery.LanDiscovery
 import com.altnautica.gcs.core.agent.http.AgentEndpoint
 import com.altnautica.gcs.core.agent.http.AgentHttp
-import com.altnautica.gcs.core.agent.model.AgentVersion
+import com.altnautica.gcs.core.agent.model.api.AgentVersion
 import com.altnautica.gcs.core.data.vault.CredentialVault
 import com.altnautica.gcs.core.model.DeviceId
 import com.altnautica.gcs.core.model.PhoneRadioUplink

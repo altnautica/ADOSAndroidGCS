@@ -166,7 +166,7 @@ class AgentExtensionApi(private val client: AgentClient, private val sockets: Ag
 
     override suspend fun navStatus(view: String?): AgentResult<JsonObject> = client.nav.status(view)
 
-    override suspend fun battery(): AgentResult<com.altnautica.gcs.core.agent.model.BatteryHealth> = client.battery()
+    override suspend fun battery(): AgentResult<com.altnautica.gcs.core.agent.model.api.BatteryHealth> = client.battery()
 
     override suspend fun visionEnabled(): AgentResult<Boolean> = when (val r = client.config()) {
         is AgentResult.Ok -> AgentResult.Ok(

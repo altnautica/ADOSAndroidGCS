@@ -26,7 +26,10 @@ licence declares no Reserved Font Name.
 The XML files and the upstream `COPYING` are vendored in
 `core/mavlink/definitions/`, unchanged except that the per-dialect contact
 comment lines at the top of some files are removed. The Kotlin codecs in
-`:core:mavlink` are generated at build time from these definitions.
+`:core:mavlink` are generated at build time from these definitions. The
+directory is a copy of the Drone Agent's `vendor/mavlink-definitions/`, kept
+byte-identical by the agent's codegen, so every ADOS MAVLink framer reads the
+same revision.
 
 ## Libraries
 

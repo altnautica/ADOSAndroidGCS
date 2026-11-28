@@ -2,7 +2,8 @@ package com.altnautica.gcs.feature.cockpit
 
 import com.altnautica.gcs.core.agent.http.AgentError
 import com.altnautica.gcs.core.agent.http.AgentResult
-import com.altnautica.gcs.core.agent.model.BatteryHealth
+import com.altnautica.gcs.core.agent.model.api.BatteryHealth
+import com.altnautica.gcs.feature.cockpit.band.BatteryHealthFixture
 import com.altnautica.gcs.core.agent.nav.AutonomyFeedApi
 import com.altnautica.gcs.core.agent.node.LocalNodeApis
 import com.altnautica.gcs.core.model.Attitude
@@ -22,7 +23,6 @@ import com.altnautica.gcs.core.model.VibrationState
 import com.altnautica.gcs.core.model.WindState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlin.math.cos
@@ -46,10 +46,10 @@ internal class LiveAgent(private val now: () -> Long) : AutonomyFeedApi {
     override fun pilotStream(outgoing: Flow<String>): Flow<String> = pilot
 
     override suspend fun battery(): AgentResult<BatteryHealth> = AgentResult.Ok(
-        Json { ignoreUnknownKeys = true }.decodeFromString(
-            BatteryHealth.serializer(),
-            """{"enabled":true,"stale":false,"updated_at_ms":${now()},"thresholds":{"reserve_percent":25},
-               "packs":[{"id":0,"stale":false,"remaining_pct":92,"prediction":{"state":"discharging","eta_s":$reserveEtaS}}]}""",
+        BatteryHealthFixture.health(
+            reservePercent = 25,
+            updatedAtMs = now(),
+            packs = listOf(BatteryHealthFixture.pack("normal", etaS = reserveEtaS, remainingPct = 92)),
         ),
     )
 

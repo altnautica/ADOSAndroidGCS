@@ -18,6 +18,13 @@ class NodeLogsPagingTest {
     }
 
     @Test
+    fun aStoreOffAnswerIsNotShownAsNoMatches() {
+        assertTrue(NodeLogsUiState(loading = false).showsNoMatches)
+        assertFalse(NodeLogsUiState(loading = false, storeWarning = "logging store unavailable").showsNoMatches)
+        assertFalse(NodeLogsUiState(loading = false, entries = listOf(entry(1))).showsNoMatches)
+    }
+
+    @Test
     fun appendDropsRowsAlreadyShown() {
         val shown = listOf(entry(9), entry(8))
         val merged = NodeLogsViewModel.append(shown, listOf(entry(8), entry(7), entry(null)))

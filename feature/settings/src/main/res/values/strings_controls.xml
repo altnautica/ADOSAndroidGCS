@@ -18,7 +18,7 @@
     <string name="controls_key_holder_cockpit">the cockpit</string>
     <string name="controls_key_holder_builtin">a built-in action</string>
     <string name="settings_sound">Sound</string>
-    <string name="settings_voice_prompts">Voice prompts</string>
+    <string name="settings_voice_prompts">Spoken prompts</string>
     <string name="settings_voice_prompts_summary">Speak handovers, return home, low battery and mission changes.</string>
 
     <string name="controls_calibrated">Calibrated</string>

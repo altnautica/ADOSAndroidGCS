@@ -73,7 +73,7 @@ class PairingServiceVaultTest {
             saved += firstArg<NodeCredential>()
         }
         respond(200, """{"device_id":"d1","paired":false}""")
-        respond(200, """{"api_key":"key-1","device_id":"d1","name":"Drone"}""")
+        respond(200, """{"api_key":"key-1","device_id":"d1","name":"Drone","mdns_host":""}""")
 
         assertEquals(PairingOutcome.Failure(PairingFailure.VaultUnavailable), service.claim(host))
         assertTrue(service.hasUnsavedClaim(host))

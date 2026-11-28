@@ -46,6 +46,9 @@ data class NodeLogsUiState(
     val storeWarning: String? = null,
 ) {
     val canLoadMore: Boolean get() = !loading && hasMore
+    /** "Nothing matches this filter" holds only while the store is serving;
+     * with it off there is nothing to filter and the store-off note says so. */
+    val showsNoMatches: Boolean get() = entries.isEmpty() && storeWarning == null
 }
 
 /** Agent logs for one node: `GET /api/logs?level=&service=&limit=&offset=`, newest first. */

@@ -57,7 +57,7 @@ class AgentClientTest {
 
     @Test
     fun `version is cached per endpoint`() = runBlocking {
-        respond(200, """{"agent_version":"1.2.3"}""")
+        respond(200, """{"api_version":"1","agent_version":"1.2.3","capabilities":[]}""")
         client().version()
         client().version()
         assertEquals(1, server.requestCount)
@@ -85,7 +85,9 @@ class AgentClientTest {
         assertEquals("""{"key":"video.bitrate","value":4000}""", server.takeRequest().text())
 
         client().putConfig("video.bitrate", JsonPrimitive(4000), force = true)
-        assertEquals("""{"key":"video.bitrate","value":4000,"force":true}""", server.takeRequest().text())
+        val forced = server.takeRequest()
+        assertEquals("1", forced.url.queryParameter("force"))
+        assertEquals("""{"key":"video.bitrate","value":4000}""", forced.text())
     }
 
     @Test

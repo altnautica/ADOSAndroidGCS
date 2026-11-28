@@ -2,7 +2,7 @@ package com.altnautica.gcs.core.agent.nav
 
 import com.altnautica.gcs.core.agent.AgentClient
 import com.altnautica.gcs.core.agent.http.AgentResult
-import com.altnautica.gcs.core.agent.model.BatteryHealth
+import com.altnautica.gcs.core.agent.model.api.BatteryHealth
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject

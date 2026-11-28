@@ -120,9 +120,12 @@ class PairingService @Inject constructor(
                 }
             is AgentResult.Ok -> {
                 val body = claimed.value
-                val deviceId = body.deviceId ?: (info as? AgentResult.Ok)?.value?.deviceId
-                if (body.apiKey.isBlank() || deviceId.isNullOrBlank()) return fail(PairingFailure.IncompleteAnswer)
-                val credential = credential(client, deviceId, body.apiKey, body.name ?: info.getOrNull()?.name, body.mdnsHost, info.getOrNull()?.profile)
+                // The claim echoes the config's device id and raw name, either
+                // possibly empty; the identity probe fills what it left blank.
+                val deviceId = body.deviceId.ifBlank { info.getOrNull()?.deviceId.orEmpty() }
+                if (body.apiKey.isBlank() || deviceId.isBlank()) return fail(PairingFailure.IncompleteAnswer)
+                val name = body.name.ifBlank { null } ?: info.getOrNull()?.name
+                val credential = credential(client, deviceId, body.apiKey, name, body.mdnsHost.ifBlank { null }, info.getOrNull()?.profile)
                 save(credential).also { if (it is PairingOutcome.Failure) unsavedClaims[host] = credential }
             }
         }

@@ -5,25 +5,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
-// Agent payloads. Every field the agent may omit or null is nullable here; a
-// missing reading stays null and is never coerced to zero.
-
-/** `GET /api/version`. */
-@Serializable
-data class AgentVersion(
-    @SerialName("api_version") val apiVersion: String? = null,
-    @SerialName("agent_version") val agentVersion: String? = null,
-    val capabilities: List<String> = emptyList(),
-) {
-    fun has(capability: String): Boolean = capability in capabilities
-
-    companion object {
-        const val CAP_STATUS_FULL = "status.full"
-        const val CAP_BATTERY_HEALTH = "battery.health"
-        const val CAP_GROUND_STATION = "ground_station.profile"
-        const val CAP_VIDEO_PIPELINE = "video.pipeline"
-    }
-}
+// Agent payloads the agent declares no type for (their `AgentRoutes` response
+// is open), decoded by hand. Every field the agent may omit or null is nullable
+// here; a missing reading stays null and is never coerced to zero. Typed route
+// bodies are the generated `model.api` classes.
 
 /** `GET /api/status/full`: the consolidated node snapshot. Rarely read blocks stay raw JSON. */
 @Serializable
@@ -209,41 +194,6 @@ data class SnapshotRc(
     val rssi: Int? = null,
 )
 
-/** `GET /api/v1/battery`. */
-@Serializable
-data class BatteryHealth(
-    val enabled: Boolean? = null,
-    val stale: Boolean? = null,
-    @SerialName("updated_at_ms") val updatedAtMs: Long? = null,
-    val thresholds: JsonObject? = null,
-    val packs: List<BatteryPackHealth> = emptyList(),
-)
-
-@Serializable
-data class BatteryPackHealth(
-    val id: Int,
-    val stale: Boolean? = null,
-    @SerialName("cell_voltages_v") val cellVoltagesV: List<Double> = emptyList(),
-    @SerialName("min_cell_v") val minCellV: Double? = null,
-    @SerialName("voltage_v") val voltageV: Double? = null,
-    @SerialName("current_a") val currentA: Double? = null,
-    @SerialName("remaining_pct") val remainingPct: Int? = null,
-    @SerialName("temperature_c") val temperatureC: Double? = null,
-    @SerialName("consumed_mah") val consumedMah: Long? = null,
-    val prediction: BatteryPrediction? = null,
-)
-
-@Serializable
-data class BatteryPrediction(
-    val state: String? = null,
-    /** Seconds until the reserve; null while idle. */
-    @SerialName("eta_s") val etaS: Long? = null,
-)
-
-/** Body of `POST /api/command`. */
-@Serializable
-data class CommandRequest(val cmd: String, val args: List<JsonElement> = emptyList())
-
 /** Answer of `POST /api/command`: `status` is `ok` only when the FC accepted. */
 @Serializable
 data class CommandResponse(
@@ -262,26 +212,3 @@ data class CommandAck(
     @SerialName("result_name") val resultName: String? = null,
     val accepted: Boolean? = null,
 )
-
-/** `POST /api/_ws/ticket` answer. */
-@Serializable
-data class WsTicket(
-    val ticket: String,
-    @SerialName("expires_at") val expiresAt: Double? = null,
-)
-
-/** `GET /api/dashboard/pin/status`. */
-@Serializable
-data class PinStatus(
-    @SerialName("pin_set") val pinSet: Boolean? = null,
-    val locked: Boolean? = null,
-    @SerialName("locked_until") val lockedUntil: Double? = null,
-)
-
-/** Body of `PUT /api/config`. */
-@Serializable
-data class ConfigWrite(val key: String, val value: JsonElement, val force: Boolean? = null)
-
-/** Body of `PUT /api/plugins/{id}/config`. */
-@Serializable
-data class PluginConfigWrite(val key: String, val value: JsonElement)

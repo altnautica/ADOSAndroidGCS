@@ -15,19 +15,20 @@ import com.altnautica.gcs.core.agent.http.AgentJson
 import com.altnautica.gcs.core.agent.http.AgentResponse
 import com.altnautica.gcs.core.agent.http.AgentResult
 import com.altnautica.gcs.core.agent.http.flatMap
-import com.altnautica.gcs.core.agent.model.AgentVersion
-import com.altnautica.gcs.core.agent.model.BatteryHealth
-import com.altnautica.gcs.core.agent.model.CommandRequest
 import com.altnautica.gcs.core.agent.model.CommandResponse
-import com.altnautica.gcs.core.agent.model.ConfigWrite
-import com.altnautica.gcs.core.agent.model.PinStatus
 import com.altnautica.gcs.core.agent.model.StatusFull
 import com.altnautica.gcs.core.agent.model.TelemetrySnapshot
 import com.altnautica.gcs.core.agent.model.VideoProfileRequest
 import com.altnautica.gcs.core.agent.model.VideoProfileState
-import com.altnautica.gcs.core.agent.model.WsTicket
-import com.altnautica.gcs.core.agent.pairing.ClaimRequest
-import com.altnautica.gcs.core.agent.pairing.ClaimResponse
+import com.altnautica.gcs.core.agent.model.api.AgentVersion
+import com.altnautica.gcs.core.agent.model.api.BatteryHealth
+import com.altnautica.gcs.core.agent.model.api.ClaimAnswer
+import com.altnautica.gcs.core.agent.model.api.ClaimRequest
+import com.altnautica.gcs.core.agent.model.api.CommandRequest
+import com.altnautica.gcs.core.agent.model.api.ConfigUpdate
+import com.altnautica.gcs.core.agent.model.api.DashboardPinStatus
+import com.altnautica.gcs.core.agent.model.api.MintedTicket
+import com.altnautica.gcs.core.agent.model.api.TicketRequest
 import com.altnautica.gcs.core.agent.pairing.PairingInfo
 import com.altnautica.gcs.core.agent.pairing.UnpairResponse
 import com.altnautica.gcs.core.agent.nav.NavApi
@@ -122,15 +123,22 @@ class AgentClient internal constructor(
 
     suspend fun configSchema(): AgentResult<JsonObject> = get("api/config/schema", JsonObject.serializer())
 
-    /** `PUT /api/config {key, value}`; [force] overrides the armed interlock. */
+    /** `PUT /api/config {key, value}`; [force] (`?force=1`) overrides the armed interlock. */
     suspend fun putConfig(key: String, value: JsonElement, force: Boolean = false): AgentResult<JsonElement> =
-        send("PUT", "api/config", ConfigWrite.serializer(), ConfigWrite(key, value, force.takeIf { it }), JsonElement.serializer())
+        send(
+            "PUT",
+            "api/config",
+            ConfigUpdate.serializer(),
+            ConfigUpdate(key = key, value = value),
+            JsonElement.serializer(),
+            query = if (force) mapOf("force" to "1") else emptyMap(),
+        )
 
     // ---- commands ------------------------------------------------------------
 
     /** `POST /api/command {cmd, args}`. A 2xx with `status:"error"` is still Ok; read [CommandResponse.accepted]. */
     suspend fun command(cmd: String, args: List<JsonElement> = emptyList()): AgentResult<CommandResponse> =
-        send("POST", "api/command", CommandRequest.serializer(), CommandRequest(cmd, args), CommandResponse.serializer())
+        send("POST", "api/command", CommandRequest.serializer(), CommandRequest(cmd = cmd, args = args), CommandResponse.serializer())
 
     // ---- video ---------------------------------------------------------------
 
@@ -183,17 +191,18 @@ class AgentClient internal constructor(
 
     suspend fun pairingInfo(): AgentResult<PairingInfo> = get("api/pairing/info", PairingInfo.serializer())
 
-    suspend fun claim(userId: String): AgentResult<ClaimResponse> =
-        send("POST", "api/pairing/claim", ClaimRequest.serializer(), ClaimRequest(userId), ClaimResponse.serializer())
+    suspend fun claim(userId: String): AgentResult<ClaimAnswer> =
+        send("POST", "api/pairing/claim", ClaimRequest.serializer(), ClaimRequest(userId = userId), ClaimAnswer.serializer())
 
     suspend fun unpair(): AgentResult<UnpairResponse> =
         sendJson("POST", "api/pairing/unpair", null, UnpairResponse.serializer())
 
-    suspend fun pinStatus(): AgentResult<PinStatus> = get("api/dashboard/pin/status", PinStatus.serializer())
+    suspend fun pinStatus(): AgentResult<DashboardPinStatus> =
+        get("api/dashboard/pin/status", DashboardPinStatus.serializer())
 
     /** Mint a one-shot WebSocket ticket for [scope] (e.g. `vision.detections`). */
-    suspend fun wsTicket(scope: String): AgentResult<WsTicket> =
-        sendJson("POST", "api/_ws/ticket", buildJsonObject { put("scope", scope) }, WsTicket.serializer())
+    suspend fun wsTicket(scope: String): AgentResult<MintedTicket> =
+        send("POST", "api/_ws/ticket", TicketRequest.serializer(), TicketRequest(scope = scope), MintedTicket.serializer())
 
     // ---- generic -------------------------------------------------------------
 
@@ -226,10 +235,12 @@ class AgentClient internal constructor(
         body: B,
         deserializer: DeserializationStrategy<T>,
         slow: Boolean = false,
+        query: Map<String, String?> = emptyMap(),
     ): AgentResult<T> = http.execute(
         endpoint,
         method,
         path,
+        query,
         jsonBody = AgentJson.json.encodeToString(bodySerializer, body),
         slowCall = slow,
     ).flatMap { decode(it, deserializer) }

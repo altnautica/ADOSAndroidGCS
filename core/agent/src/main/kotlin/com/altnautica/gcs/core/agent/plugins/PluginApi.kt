@@ -3,7 +3,7 @@ package com.altnautica.gcs.core.agent.plugins
 import com.altnautica.gcs.core.agent.AgentClient
 import com.altnautica.gcs.core.agent.http.AgentResponse
 import com.altnautica.gcs.core.agent.http.AgentResult
-import com.altnautica.gcs.core.agent.model.PluginConfigWrite
+import com.altnautica.gcs.core.agent.model.api.PutConfigBody
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -36,8 +36,8 @@ class PluginApi internal constructor(private val client: AgentClient) {
         client.send(
             "PUT",
             "api/plugins/${seg(pluginId)}/config",
-            PluginConfigWrite.serializer(),
-            PluginConfigWrite(key, value),
+            PutConfigBody.serializer(),
+            PutConfigBody(key = key, value = value),
             JsonElement.serializer(),
         )
 
