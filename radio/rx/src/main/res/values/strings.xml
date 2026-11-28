@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="phone_radio_title">Phone radio</string>
-    <string name="phone_radio_summary">Receive a drone\'s video and telemetry directly with a USB radio plugged into this phone. Receive only: commands still go over the ground station or the network.</string>
+    <string name="phone_radio_summary">Receive a drone\'s video and telemetry directly with a USB radio plugged into this phone. With the fleet\'s ground keys the phone also transmits as the ground station.</string>
 
     <!-- Radio (USB dongle) -->
     <string name="phone_radio_section_dongle">USB radio</string>
