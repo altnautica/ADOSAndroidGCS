@@ -304,6 +304,7 @@
     <string name="gs_mesh_role">Role</string>
     <string name="gs_mesh_role_summary">Direct receives the drone itself; relays forward to one receiver.</string>
     <string name="gs_mesh_configured">Configured role</string>
+    <string name="gs_config_error">Config file error</string>
     <string name="gs_role_direct">Direct</string>
     <string name="gs_role_relay">Relay</string>
     <string name="gs_role_receiver">Receiver</string>

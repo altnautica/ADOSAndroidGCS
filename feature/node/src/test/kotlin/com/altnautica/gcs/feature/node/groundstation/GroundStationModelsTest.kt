@@ -127,6 +127,17 @@ class GroundStationModelsTest {
     }
 
     @Test
+    fun aConfigErrorIsCarriedInPlaceOfConfigValues() {
+        val n = StationNetwork.parse(obj("""{"ap":{"running":true,"ssid":null,"channel":null},"configError":"config unparseable"}"""))
+        assertEquals("config unparseable", n.configError)
+        assertNull(n.ap!!.channel)
+        val m = MeshState.parse(obj("""{"role":"direct","configError":"config unparseable","supported":["direct"]}"""), null)
+        assertEquals("config unparseable", m.configError)
+        assertNull(m.configuredRole)
+        assertNull(StationNetwork.parse(obj("""{}""")).configError)
+    }
+
+    @Test
     fun logEntriesParseWithDefaults() {
         val entries = NodeLogsViewModel.parse(obj("""{"entries":[{"seq":7,"timestamp":"2026-01-01T10:00:00Z","level":"warn","logger":"ados_video","message":"hi"},{"message":"x"}],"total":2}"""))
         assertEquals("WARN", entries[0].level)

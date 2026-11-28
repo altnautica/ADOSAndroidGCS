@@ -49,6 +49,7 @@ internal fun NetworkView(
 ) {
     var confirmShare by rememberSaveable { mutableStateOf(false) }
     NodeCard(stringResource(R.string.gs_net_uplink)) {
+        n.configError?.let { KeyValueRow(stringResource(R.string.gs_config_error), it) }
         KeyValueRow(stringResource(R.string.gs_net_active_uplink), uplinkLabel(n.activeUplink))
         val priority = n.priority.map { uplinkLabel(it).orEmpty() }
         KeyValueRow(stringResource(R.string.gs_net_priority), priority.joinToString(" › ").ifEmpty { null })

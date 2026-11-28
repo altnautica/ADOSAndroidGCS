@@ -178,7 +178,11 @@ private fun MeshView(m: MeshState, window: PairWindow?, busy: Boolean, vm: Groun
                 enabled = !busy,
             )
         }
-        KeyValueRow(stringResource(R.string.gs_mesh_configured), m.configuredRole?.let { roleLabel(it) })
+        if (m.configError != null) {
+            KeyValueRow(stringResource(R.string.gs_config_error), m.configError)
+        } else {
+            KeyValueRow(stringResource(R.string.gs_mesh_configured), m.configuredRole?.let { roleLabel(it) })
+        }
     }
     pendingRole?.let { role ->
         AdosDialog(

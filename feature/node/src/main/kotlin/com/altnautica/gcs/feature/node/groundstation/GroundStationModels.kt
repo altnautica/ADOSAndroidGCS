@@ -175,6 +175,8 @@ data class StationNetwork(
     val activeUplink: String?,
     val priority: List<String>,
     val shareUplink: Boolean?,
+    /** The agent's config load error; its config-derived fields are then null. */
+    val configError: String? = null,
 ) {
     companion object {
         fun parse(o: JsonObject): StationNetwork = StationNetwork(
@@ -195,6 +197,7 @@ data class StationNetwork(
             activeUplink = o.str("active_uplink"),
             priority = o.arr("priority")?.strings().orEmpty(),
             shareUplink = o.bool("share_uplink"),
+            configError = o.str("configError"),
         )
     }
 }
@@ -219,6 +222,8 @@ data class MeshGateway(val mac: String, val tq: Int?, val selected: Boolean)
 data class MeshState(
     val role: String?,
     val configuredRole: String?,
+    /** The agent's config load error, reported in place of [configuredRole]. */
+    val configError: String? = null,
     val supportedRoles: List<String>,
     /** Null on a direct node (`E_NOT_IN_MESH`) or when no snapshot is current. */
     val up: Boolean?,
@@ -231,6 +236,7 @@ data class MeshState(
         fun parse(role: JsonObject, mesh: JsonObject?): MeshState = MeshState(
             role = role.str("role") ?: role.str("current"),
             configuredRole = role.str("configured"),
+            configError = role.str("configError"),
             supportedRoles = role.arr("supported")?.strings().orEmpty(),
             up = mesh?.bool("up"),
             partition = mesh?.bool("partition"),
