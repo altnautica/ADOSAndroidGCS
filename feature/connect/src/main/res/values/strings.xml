@@ -65,7 +65,7 @@
     <string name="connect_cloud_summary">Reach your drones over the internet with your account</string>
 
     <string name="connect_phone_radio">Phone radio</string>
-    <string name="connect_phone_radio_summary">Receive video and telemetry with a radio adapter plugged into this phone</string>
+    <string name="connect_phone_radio_summary">Receive video and telemetry, and transmit as the ground station, with a radio adapter plugged into this phone</string>
 
     <string name="connect_demo">Demo</string>
     <string name="connect_demo_summary">A simulated drone to try the app</string>

@@ -39,7 +39,7 @@
 
 ADOS Android GCS is the native Android ground station of ADOS, an open-source platform for software-defined drones. It is written in Kotlin with Jetpack Compose for phones, tablets and handheld controllers running Android 10 (API 29) or later, in either screen orientation. It reaches an ADOS Drone Agent on the LAN, a flight controller directly over USB, UDP or TCP, and your fleet through the opt-in cloud.
 
-It is the handheld counterpart to [ADOS Mission Control](https://github.com/altnautica/ADOSMissionControlGCS): the same drones and the same agents, from a device you carry into the field. The app grows with each release, and contributions are welcome (see [Contributing](#contributing)).
+It is the handheld counterpart to [ADOS Mission Control](https://github.com/altnautica/ADOSMissionControlGCS): the same drones and the same agents, from a device you carry into the field. Contributions are welcome (see [Contributing](#contributing)).
 
 ## Quick start
 
@@ -157,6 +157,7 @@ Reusable libraries from the ADOS Drone Agent, published on crates.io. Versioning
 | [`ados-mavlink-tunnel`](https://crates.io/crates/ados-mavlink-tunnel) | Send large messages over MAVLink TUNNEL frames with chunking and bounded reassembly. | [docs.rs](https://docs.rs/ados-mavlink-tunnel) |
 | [`ados-display-driver`](https://crates.io/crates/ados-display-driver) | Small-display output on Linux: SSD1306/SH1106 OLED over I2C, pixel packers and a framebuffer writer. | [docs.rs](https://docs.rs/ados-display-driver) |
 | [`ados-hmi`](https://crates.io/crates/ados-hmi) | Front-panel input: touchscreen calibration and gestures, button presses and rotary encoders. | [docs.rs](https://docs.rs/ados-hmi) |
+| [`ados-term`](https://crates.io/crates/ados-term) | Full-screen terminal toolkit for installers and deploy wizards: theme, frame compositor, tty backends, step-progress renderers and a streaming command runner. | [docs.rs](https://docs.rs/ados-term) |
 <!-- /ados-family:crates -->
 
 ## Link families
@@ -166,7 +167,7 @@ The app reaches nodes through every ADOS link family. Each family is a separate 
 - **Agent on the LAN**: REST on port 8080, MAVLink over WebSocket on port 8765, WHEP video, ground-station event streams, and the ground-station relay to the drones it carries.
 - **Direct flight controller**: USB serial, UDP and TCP.
 - **Cloud** (opt-in): sign-in, MQTT v5 control, WebRTC over MQTT and the fMP4 video relay.
-- **Phone radio**: a receive-only WFB link through a USB radio dongle attached to the phone.
+- **Phone radio**: a WFB link through a USB radio plugged into the phone. It receives, and with a ground-role invite or a fleet the phone bound itself it transmits as the ground: MAVLink and node commands go up the aux uplink, the phone can take the uplink from a ground station and give it back, and **Bind a drone** pairs a factory drone with no ground station.
 
 ## Toolchain
 
@@ -189,7 +190,7 @@ Gradle 9.6, Android Gradle Plugin 9.4 with built-in Kotlin, Kotlin 2.4, KSP, Hil
 | `:core:skills` | Skill registry, activation pipeline, bindings, input routing |
 | `:core:extensions` | Extension manifests, extension skills and parameters, WebView bridge |
 | `:core:cloud` | Cloud sign-in, fleet, commands, MQTT and cloud video |
-| `:radio:rx` | WFB receive path for the phone radio |
+| `:radio:rx` | WFB receive and ground transmit path for the phone radio |
 | `:radio:usb` | USB radio service running in its own process |
 | `:feature:*` | Connect, fleet, node detail, settings, cockpit, plan, configure, logs |
 | `:baselineprofile` | Baseline profile generator for app start and the cockpit |
