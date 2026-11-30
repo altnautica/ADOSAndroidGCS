@@ -2,6 +2,7 @@
 # Kotlin file-size ratchet: no source file under app/, core/ or feature/ may pass
 # LIMIT lines unless it is listed in .file-size-baseline, and a listed file may
 # not grow past its recorded count. Shrink a listed file, then lower its count.
+# Generated sources (*.generated.kt) are skipped: their size follows the schema.
 #   bash scripts/check-file-size.sh            check (exit 1 on a violation)
 #   bash scripts/check-file-size.sh --list     print every file over the limit
 set -euo pipefail
@@ -39,7 +40,7 @@ while IFS= read -r f; do
     echo "grew past its baseline: $f ($n > $max)"
     fail=1
   fi
-done < <(find "${ROOTS[@]}" -name '*.kt' -not -path '*/src/test/*' -not -path '*/src/androidTest/*' -not -path '*/build/*' | sort)
+done < <(find "${ROOTS[@]}" -name '*.kt' -not -name '*.generated.kt' -not -path '*/src/test/*' -not -path '*/src/androidTest/*' -not -path '*/build/*' | sort)
 
 if (( fail )); then
   echo "File-size check failed: split the file, or (for an existing file) keep it at or under its baseline."
