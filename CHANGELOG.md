@@ -5,6 +5,32 @@ app's `versionName`.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-11-30
+
+- **Agent contract from the agent's own definitions.** The agent client reads
+  version, battery, commands, tickets, PIN status, config writes and pairing
+  claims through the models generated from the agent's API, in place of
+  hand-written classes. CI checks the generated contract and the mirrored
+  MAVLink definitions against the agent's latest release.
+
+- **Config errors on the ground station.** When the agent cannot read its
+  config file, the ground station's network and mesh tabs show the agent's
+  config error in place of the values it could not read.
+
+- **Black Box store off.** The node's logs tab no longer shows an empty
+  result line when the node's Black Box store is switched off.
+
+- **Phone radio wording.** The connect summary and the README say the phone
+  receives video and transmits as the ground station with the fleet's keys.
+
+- **Spoken prompts.** The voice setting is labelled "Spoken prompts", as in
+  Mission Control.
+
+- **Smaller source files.** The pilot link types, the demo flight controller
+  setup data, and the cockpit's alert list and display settings move into
+  their own files, with no behaviour change. The agent library declares the
+  network-state permission its network watcher uses.
+
 ## [0.8.0] - 2026-11-25
 
 - **Tracked movers on the maps.** The pilot's `movers` (people, vehicles and
