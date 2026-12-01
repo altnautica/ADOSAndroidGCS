@@ -5,8 +5,8 @@ import android.os.SystemClock
 import android.util.Log
 import com.altnautica.gcs.core.model.DeviceId
 import com.altnautica.gcs.radio.rx.WfbReceiver
-import com.altnautica.gcs.radio.rx.aux.AuxLanes
-import com.altnautica.gcs.radio.rx.aux.LinkFeedback
+import com.altnautica.gcs.radio.rx.auxlanes.AuxLanes
+import com.altnautica.gcs.radio.rx.auxlanes.LinkFeedback
 import com.altnautica.gcs.radio.rx.hop.HopFollower
 import com.altnautica.gcs.radio.rx.hop.PresenceBeacon
 import com.altnautica.gcs.radio.rx.link.LinkParams
