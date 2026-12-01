@@ -1,4 +1,4 @@
-package com.altnautica.gcs.radio.rx.aux
+package com.altnautica.gcs.radio.rx.auxlanes
 
 /**
  * The config channel's frames: MAVLink v2 TUNNEL (id 385) frames of private

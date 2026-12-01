@@ -1,4 +1,4 @@
-package com.altnautica.gcs.radio.rx.aux
+package com.altnautica.gcs.radio.rx.auxlanes
 
 import android.util.Log
 import com.altnautica.gcs.core.link.fleet.FleetGroundStore

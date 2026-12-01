@@ -1,4 +1,4 @@
-package com.altnautica.gcs.radio.rx.aux
+package com.altnautica.gcs.radio.rx.auxlanes
 
 /**
  * A single-block RaptorQ (RFC 6330) decoder for relayed responses: one

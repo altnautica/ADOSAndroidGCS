@@ -1,4 +1,4 @@
-package com.altnautica.gcs.radio.rx.aux
+package com.altnautica.gcs.radio.rx.auxlanes
 
 import kotlin.math.roundToInt
 

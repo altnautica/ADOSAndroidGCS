@@ -1,4 +1,4 @@
-package com.altnautica.gcs.radio.rx.aux
+package com.altnautica.gcs.radio.rx.auxlanes
 
 /**
  * The fixed tables of RFC 6330 (RaptorQ) a relay-response decoder needs: the

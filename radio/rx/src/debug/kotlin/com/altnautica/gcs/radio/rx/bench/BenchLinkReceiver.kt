@@ -16,7 +16,7 @@ import com.altnautica.gcs.core.link.vehicle.MavlinkVehicle
 import com.altnautica.gcs.core.mavlink.enums.MavCmd
 import com.altnautica.gcs.core.model.DeviceId
 import com.altnautica.gcs.core.model.Reach
-import com.altnautica.gcs.radio.rx.aux.TunnelResult
+import com.altnautica.gcs.radio.rx.auxlanes.TunnelResult
 import com.altnautica.gcs.radio.rx.session.PhoneRadioSession
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope

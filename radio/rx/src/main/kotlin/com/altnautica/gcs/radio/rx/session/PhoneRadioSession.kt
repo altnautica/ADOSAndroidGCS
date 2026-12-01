@@ -10,7 +10,7 @@ import com.altnautica.gcs.core.link.fleet.FleetGroundStore
 import com.altnautica.gcs.core.link.fleet.SlotReconciler
 import com.altnautica.gcs.core.model.DeviceId
 import com.altnautica.gcs.radio.rx.AlternateRadio
-import com.altnautica.gcs.radio.rx.aux.AuxLanes
+import com.altnautica.gcs.radio.rx.auxlanes.AuxLanes
 import com.altnautica.gcs.radio.rx.invite.InviteStore
 import com.altnautica.gcs.radio.rx.tx.PhoneGroundId
 import com.altnautica.gcs.radio.rx.tx.UplinkState

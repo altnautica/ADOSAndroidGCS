@@ -1,4 +1,4 @@
-package com.altnautica.gcs.radio.rx.aux
+package com.altnautica.gcs.radio.rx.auxlanes
 
 import com.altnautica.gcs.core.link.relay.RelayTicket
 import com.altnautica.gcs.radio.rx.auxmux.AuxChannel
