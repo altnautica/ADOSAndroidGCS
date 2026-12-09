@@ -26,8 +26,13 @@ android {
 // ahead of every unit-test run of this module.
 val sdkCmakeBin = androidComponents.sdkComponents.sdkDirectory.map { it.dir("cmake/3.22.1/bin") }
 val hostTestBuild = layout.buildDirectory.dir("host-native-test")
+// The test code uses Linux APIs (getrandom, clock_gettime); other hosts skip it
+// and CI runs it on Linux.
+val hostIsLinux = System.getProperty("os.name").startsWith("Linux")
+val linuxHostsOnly = "the host-native C/C++ test builds on Linux hosts only"
 
 val configureHostNativeTest = tasks.register<Exec>("configureHostNativeTest") {
+    onlyIf(linuxHostsOnly) { hostIsLinux }
     inputs.files(fileTree("src/test/cpp"), fileTree("src/main/cpp") { include("bindtun.cmake") })
     outputs.file(hostTestBuild.map { it.file("build.ninja") })
     val bin = sdkCmakeBin.get()
@@ -38,6 +43,7 @@ val configureHostNativeTest = tasks.register<Exec>("configureHostNativeTest") {
 }
 
 val buildHostNativeTest = tasks.register<Exec>("buildHostNativeTest") {
+    onlyIf(linuxHostsOnly) { hostIsLinux }
     dependsOn(configureHostNativeTest)
     inputs.files(fileTree("src/test/cpp"), fileTree("src/main/cpp") { exclude("vendor/libsodium/**", "vendor/wfb-ng/**") })
     outputs.file(hostTestBuild.map { it.file("bind_tunnel_test") })
@@ -46,6 +52,7 @@ val buildHostNativeTest = tasks.register<Exec>("buildHostNativeTest") {
 
 val hostNativeTest = tasks.register<Exec>("hostNativeTest") {
     description = "Runs the bind tunnel's host-side native tests."
+    onlyIf(linuxHostsOnly) { hostIsLinux }
     dependsOn(buildHostNativeTest)
     val stamp = hostTestBuild.map { it.file("passed.stamp") }
     inputs.file(hostTestBuild.map { it.file("bind_tunnel_test") })
@@ -54,7 +61,10 @@ val hostNativeTest = tasks.register<Exec>("hostNativeTest") {
     doLast { stamp.get().asFile.writeText("passed\n") }
 }
 
-tasks.withType<Test>().configureEach { dependsOn(hostNativeTest) }
+tasks.withType<Test>().configureEach {
+    dependsOn(hostNativeTest)
+    if (!hostIsLinux) doFirst { logger.lifecycle("hostNativeTest skipped: the bind tunnel's host-native C/C++ test builds on Linux hosts only; CI runs it") }
+}
 
 dependencies {
     api(projects.core.model)
