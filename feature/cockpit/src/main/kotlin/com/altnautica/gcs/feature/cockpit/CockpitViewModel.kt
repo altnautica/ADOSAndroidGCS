@@ -491,8 +491,8 @@ class CockpitViewModel @AssistedInject constructor(
     private val boundButtons: StateFlow<Int> = controlRows.map { Ds4Bindings.boundButtonMask(spec.ds4, it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
-    internal val conditioning: StateFlow<StickConditioning> = combine(controls.stickMode, controls.deadzone, controls.calibrations) { mode, dz, cal ->
-        StickConditioning(mode = mode, deadzone = dz, calibrations = cal, triggerPressed = spec.ds4.stream.triggerPressedThreshold)
+    internal val conditioning: StateFlow<StickConditioning> = combine(controls.stickMode, controls.deadzone, controls.calibrations, controls.rc) { mode, dz, cal, rc ->
+        StickConditioning(mode, dz, cal, spec.ds4.stream.triggerPressedThreshold, rc, spec.rcTransmitter.conditioning)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, StickConditioning())
 
     /** The on-screen sticks; they stream only while a finger holds a pad. */
@@ -788,7 +788,7 @@ class CockpitViewModel @AssistedInject constructor(
         }
     }
 
-    private val padInput = CockpitPadInput(this, viewModelScope, work, clock, router, confirm, overlays, pickerCtl, controlRows, spec)
+    private val padInput = CockpitPadInput(this, viewModelScope, work, clock, router, confirm, overlays, pickerCtl, controlRows, spec, controls::setRcArmBlock)
 
     /** D-pad ↑/↓ with the skill picker open: steps for the focused parameter of the open Tweak panel. */
     val paramNudges: SharedFlow<Int> = padInput.paramNudges

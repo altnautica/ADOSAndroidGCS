@@ -65,7 +65,7 @@ internal class PlatformControllers(context: Context) {
             name = device.name.orEmpty(),
             vendorId = device.vendorId,
             productId = device.productId,
-            family = controllerFamily(device.vendorId),
+            family = controllerFamily(device.vendorId, device.productId),
             batteryPct = battery?.first,
             charging = battery?.second == true,
         )

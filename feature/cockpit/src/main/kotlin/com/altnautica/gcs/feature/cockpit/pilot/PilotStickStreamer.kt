@@ -8,6 +8,9 @@ import com.altnautica.gcs.core.skills.controls.padKey
 import com.altnautica.gcs.core.skills.controls.radialDeadzone
 import com.altnautica.gcs.core.skills.input.GamepadButton
 import com.altnautica.gcs.core.skills.input.PadSnapshot
+import com.altnautica.gcs.core.skills.input.rc.RcConditioning
+import com.altnautica.gcs.core.skills.input.rc.RcSettings
+import com.altnautica.gcs.core.skills.input.rc.rcAxes
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -22,15 +25,24 @@ import kotlinx.coroutines.launch
  * Stick conditioning shared by every stick path: the pad's calibration (centre and
  * extents, keyed by [padKey]), a radial dead zone per stick, then the stick mode's
  * mapping to `[roll, pitch, thr, yaw]`. Triggers at or past [triggerPressed] set the
- * L2/R2 bits of the button field. Expo is left to the receiver.
+ * L2/R2 bits of the button field. Expo is left to the receiver. An EdgeTX/OpenTX radio
+ * (a pad with channels) is read through [rc] and [rcCond] instead, with no buttons; it
+ * streams centred sticks until both are known.
  */
 data class StickConditioning(
     val mode: StickMode = StickMode.Mode2,
     val deadzone: Float = DEFAULT_DEADZONE,
     val calibrations: Map<String, PadCalibration> = emptyMap(),
     val triggerPressed: Float = DEFAULT_TRIGGER_PRESSED,
+    val rc: RcSettings? = null,
+    val rcCond: RcConditioning? = null,
 ) {
     fun condition(pad: PadSnapshot): PilotInput {
+        val channels = pad.channels
+        if (channels != null) {
+            val a = if (rc != null && rcCond != null) rcAxes(channels, rc, rcCond) else FloatArray(4)
+            return PilotInput(roll = a[0], pitch = a[1], throttle = a[2], yaw = a[3], buttons = 0)
+        }
         val cal = calibrations[padKey(pad.vendorId, pad.productId)]
         val a = cal?.normalise(pad.raw) ?: pad.raw
         val (lx, ly) = radialDeadzone(a.leftX, a.leftY, deadzone)

@@ -176,6 +176,7 @@ fun ControllerRoute(
                         controls.spec.setupStrings.format("controls.expo_direct_only"),
                         controls.spec.setupStrings.format("controls.expo_direct_only_summary"),
                     ),
+                    rcLabel = controls.spec.setupStrings.format("controls.pad.rc"),
                     padding = padding,
                 )
             }

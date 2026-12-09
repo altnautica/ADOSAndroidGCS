@@ -9,6 +9,9 @@ import com.altnautica.gcs.core.skills.builtin.BuiltinIds
 import com.altnautica.gcs.core.skills.input.AdosInputRouter
 import com.altnautica.gcs.core.skills.input.InputCapture
 import com.altnautica.gcs.core.skills.input.InputEvent
+import com.altnautica.gcs.core.skills.input.PadSnapshot
+import com.altnautica.gcs.core.skills.input.rc.RcSettings
+import com.altnautica.gcs.core.skills.input.rc.RcSwitches
 import com.altnautica.gcs.core.skills.spec.CockpitSpecRepository
 import com.altnautica.gcs.core.skills.spec.ControlBindingSpec
 import com.altnautica.gcs.feature.cockpit.confirm.ConfirmController
@@ -35,8 +38,10 @@ import kotlinx.coroutines.launch
 /**
  * The cockpit's hardware input while it is visible: keyboard chords and Enter from the
  * router, and the controller's buttons and holds sampled at 50 Hz through the DS4
- * dispatcher. Each action runs on [vm]; with a confirm or an app-style sheet open only the
- * safety actions (brake, return, kill, cancel) act.
+ * dispatcher, or an EdgeTX/OpenTX radio's switches through [RcSwitches]. Each action runs
+ * on [vm]; with a confirm or an app-style sheet open only the pad's safety actions (brake,
+ * return, kill, cancel) act, while every radio switch edge acts. The radio's arm block goes
+ * to [publishArmBlock].
  *
  * The controller tick runs in [work] (off the main thread in the app), so hold timing never
  * waits on a slow frame. It reads only state flows and its own dispatcher state (guarded by
@@ -53,6 +58,7 @@ internal class CockpitPadInput(
     private val picker: CockpitPicker,
     private val controlRows: StateFlow<List<ControlBindingSpec>>,
     spec: CockpitSpecRepository,
+    private val publishArmBlock: (String?) -> Unit,
 ) {
     private val lock = Any()
     private var attached = false
@@ -60,6 +66,12 @@ internal class CockpitPadInput(
     private var controllerJob: Job? = null
     private val dispatcher = Ds4ActionDispatcher(spec.ds4, Ds4Bindings.stopHoldMs(spec.layout))
     private var lastGimbalDps = 0f
+    private val rcCond = spec.rcTransmitter.conditioning
+    private val killHoldMs = Ds4Bindings.stopHoldMs(spec.layout).toLong()
+    private val rcSwitches = RcSwitches()
+
+    /** The radio setup the switches last ticked with; null while no radio drives input. */
+    private var rcSettings: RcSettings? = null
 
     private val _paramNudges = MutableSharedFlow<Int>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -114,6 +126,7 @@ internal class CockpitPadInput(
         synchronized(lock) {
             attached = false
             dispatcher.reset()
+            resetRc()
             setHold(null)
         }
     }
@@ -127,8 +140,14 @@ internal class CockpitPadInput(
     private fun controllerTick() {
         if (!attached) return
         val pad = router.snapshot.value
+        val channels = pad.channels
+        if (pad.deviceId == null || channels == null) resetRc()
         if (pad.deviceId == null) {
             setHold(null)
+            return
+        }
+        if (channels != null) {
+            rcTick(pad, channels)
             return
         }
         val actions = dispatcher.update(clock.nowMs(), pad, controlRows.value, vm.controllerContext.value)
@@ -144,6 +163,37 @@ internal class CockpitPadInput(
                 perform(a)
             }
         }
+    }
+
+    /**
+     * A radio's switches: edge actions run as held presses, so the pilot applies them unconfirmed.
+     * A switch is a latched position, not a press: an edge dropped while a sheet is open would
+     * leave the switch and the arm state out of step, so every edge acts.
+     */
+    private fun rcTick(pad: PadSnapshot, channels: FloatArray) {
+        setHold(null)
+        val cond = vm.conditioning.value
+        val s = cond.rc ?: return
+        if (s != rcSettings) {
+            rcSwitches.reset()
+            rcSettings = s
+        }
+        val tick = rcSwitches.tick(channels, cond.condition(pad).throttle, s, rcCond, killHoldMs, clock.nowMs())
+        publishArmBlock(tick.armBlock)
+        if (tick.actions.isEmpty()) return
+        scope.launch {
+            if (inputJob == null) return@launch
+            for (a in tick.actions) {
+                vm.activate(a.name, mapOf(CockpitViewModel.ARG_HELD to true))
+            }
+        }
+    }
+
+    private fun resetRc() {
+        if (rcSettings == null) return
+        rcSwitches.reset()
+        rcSettings = null
+        publishArmBlock(null)
     }
 
     private fun isSafety(a: CockpitControllerAction): Boolean = when (a) {

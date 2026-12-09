@@ -11,12 +11,17 @@ import com.altnautica.gcs.core.model.Skill
 import com.altnautica.gcs.core.skills.SkillRegistry
 import com.altnautica.gcs.core.skills.binding.BindingConflict
 import com.altnautica.gcs.core.skills.binding.Ds4Bindings
+import com.altnautica.gcs.core.skills.input.rc.RcSettings
+import com.altnautica.gcs.core.skills.input.rc.validateRcSettings
 import com.altnautica.gcs.core.skills.spec.CockpitSpecRepository
 import com.altnautica.gcs.core.skills.spec.ControlBindingSpec
 import com.altnautica.gcs.core.skills.spec.Ds4Spec
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -100,6 +105,44 @@ class ControlsRepository(
     suspend fun setRadioInputHz(hz: Int) {
         require(hz in RADIO_INPUT_RATES_HZ) { "radio input rate $hz Hz is not offered" }
         dataStore.edit { it[RADIO_INPUT_HZ] = hz }
+    }
+
+    /**
+     * The EdgeTX/OpenTX radio setup (channel order, reverse, switch channels): the spec's
+     * defaults until one is saved, and again when the stored one no longer reads or validates.
+     */
+    val rc: Flow<RcSettings> = dataStore.data.map { p -> decodeRc(p[RC_SETTINGS]) }.distinctUntilChanged()
+
+    /** Stores [settings]; an invalid setup writes nothing and returns its validation message. */
+    suspend fun saveRc(settings: RcSettings): String? {
+        validateRcSettings(settings, spec.rcTransmitter)?.let { return it }
+        dataStore.edit { it[RC_SETTINGS] = ControlsJson.encodeToString(RcSettings.serializer(), settings) }
+        return null
+    }
+
+    private fun decodeRc(raw: String?): RcSettings {
+        val defaults = spec.rcTransmitter.defaults
+        if (raw == null) return defaults
+        val stored = try {
+            ControlsJson.decodeFromString(RcSettings.serializer(), raw)
+        } catch (_: SerializationException) {
+            return defaults
+        } catch (_: IllegalArgumentException) {
+            return defaults
+        }
+        return if (validateRcSettings(stored, spec.rcTransmitter) == null) stored else defaults
+    }
+
+    private val _rcArmBlock = MutableStateFlow<String?>(null)
+
+    /**
+     * Why the radio's arm switch was last refused (`arm_switch_on_at_connect`,
+     * `throttle_not_centred`), or null; published by the cockpit while a radio flies.
+     */
+    val rcArmBlock: StateFlow<String?> = _rcArmBlock.asStateFlow()
+
+    fun setRcArmBlock(block: String?) {
+        _rcArmBlock.value = block
     }
 
     /**
@@ -221,6 +264,7 @@ class ControlsRepository(
         val RADIO_INPUT_RATES_HZ = listOf(50, 20, 10)
         const val RADIO_INPUT_DEFAULT_HZ = 50
         private val RADIO_INPUT_HZ = intPreferencesKey("controls.radio.inputHz")
+        private val RC_SETTINGS = stringPreferencesKey("controls.rc.settings")
         private val BINDINGS = stringPreferencesKey("controls.ds4.bindings")
         private val STICK_MODE = stringPreferencesKey("controls.ds4.stickMode")
         private val DEADZONE = floatPreferencesKey("controls.ds4.deadzone")

@@ -48,6 +48,7 @@ import com.altnautica.gcs.core.skills.controls.Gesture
 import com.altnautica.gcs.core.skills.controls.PadKind
 import com.altnautica.gcs.core.skills.controls.StickMode
 import com.altnautica.gcs.core.skills.input.PadSnapshot
+import com.altnautica.gcs.core.skills.input.controller.isRcTransmitter
 import com.altnautica.gcs.core.skills.spec.CockpitSpecRepository
 import com.altnautica.gcs.core.skills.spec.ControlBindingSpec
 
@@ -157,49 +158,55 @@ fun ControlsScreen(
                 AdosButton(stringResource(R.string.controls_cancel), onClick = actions::endPress, variant = AdosButtonVariant.Secondary)
             }
         }
-        ControllerDrawing(
-            art = art,
-            hotspots = hotspots,
-            pad = input,
-            bitfield = ds4.stream.buttonsBitfield,
-            triggerPressed = ds4.stream.triggerPressedThreshold,
-            deadzone = state.deadzone,
-            labels = hotspotLabels(state.rows, actionLabel),
-            names = hotspots.hotspots.keys.associateWith { controlNameText(it) },
-            conflicts = state.conflictControls,
-            locked = lockedControls,
-            pressedLabel = stringResource(R.string.controls_state_pressed),
-            conflictLabel = stringResource(R.string.controls_state_conflict),
-            onHotspot = { id -> if (state.press != null) actions.pressedOnScreen(id) else actions.openControl(id) },
-            modifier = Modifier.widthIn(max = 800.dp).align(Alignment.CenterHorizontally),
-        )
-        if (state.conflicts.isNotEmpty()) {
-            Text(t("controls.conflict"), color = AdosTheme.colors.statusError, modifier = Modifier.testTag("controls-conflict"))
-        }
-        if (state.keyConflicts.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(AdosSpacing.S1), modifier = Modifier.testTag("controls-key-conflicts")) {
-                Text(stringResource(R.string.controls_key_conflicts_title), style = MaterialTheme.typography.titleSmall)
-                for (c in state.keyConflicts) {
-                    val holder = when (c.holder) {
-                        null -> stringResource(R.string.controls_key_holder_cockpit)
-                        "" -> stringResource(R.string.controls_key_holder_builtin)
-                        else -> c.holder
+        if (state.controller?.isRcTransmitter() == true) {
+            // A radio has channels and switches, not a gamepad's controls: its setup replaces the drawing and bindings.
+            RcTransmitterSection(input)
+            radioRate()
+        } else {
+            ControllerDrawing(
+                art = art,
+                hotspots = hotspots,
+                pad = input,
+                bitfield = ds4.stream.buttonsBitfield,
+                triggerPressed = ds4.stream.triggerPressedThreshold,
+                deadzone = state.deadzone,
+                labels = hotspotLabels(state.rows, actionLabel),
+                names = hotspots.hotspots.keys.associateWith { controlNameText(it) },
+                conflicts = state.conflictControls,
+                locked = lockedControls,
+                pressedLabel = stringResource(R.string.controls_state_pressed),
+                conflictLabel = stringResource(R.string.controls_state_conflict),
+                onHotspot = { id -> if (state.press != null) actions.pressedOnScreen(id) else actions.openControl(id) },
+                modifier = Modifier.widthIn(max = 800.dp).align(Alignment.CenterHorizontally),
+            )
+            if (state.conflicts.isNotEmpty()) {
+                Text(t("controls.conflict"), color = AdosTheme.colors.statusError, modifier = Modifier.testTag("controls-conflict"))
+            }
+            if (state.keyConflicts.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(AdosSpacing.S1), modifier = Modifier.testTag("controls-key-conflicts")) {
+                    Text(stringResource(R.string.controls_key_conflicts_title), style = MaterialTheme.typography.titleSmall)
+                    for (c in state.keyConflicts) {
+                        val holder = when (c.holder) {
+                            null -> stringResource(R.string.controls_key_holder_cockpit)
+                            "" -> stringResource(R.string.controls_key_holder_builtin)
+                            else -> c.holder
+                        }
+                        Text(stringResource(R.string.controls_key_conflict, c.skill, c.chord, holder), color = AdosTheme.colors.fgSecondary)
                     }
-                    Text(stringResource(R.string.controls_key_conflict, c.skill, c.chord, holder), color = AdosTheme.colors.fgSecondary)
                 }
             }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(AdosSpacing.S2), verticalArrangement = Arrangement.spacedBy(AdosSpacing.S2)) {
+                AdosButton(t("controls.save"), onClick = actions::save, enabled = state.canSave, modifier = Modifier.testTag("controls-save"))
+                if (state.dirty) AdosButton(stringResource(R.string.controls_cancel), onClick = actions::discard, variant = AdosButtonVariant.Secondary)
+                AdosButton(t("controls.press_a_control"), onClick = actions::startPress, variant = AdosButtonVariant.Secondary, modifier = Modifier.testTag("controls-press"))
+                AdosButton(t("controls.reset"), onClick = actions::resetToDefault, variant = AdosButtonVariant.Secondary, modifier = Modifier.testTag("controls-reset"))
+                AdosButton(t("controls.export"), onClick = actions::exportFile, variant = AdosButtonVariant.Secondary, modifier = Modifier.testTag("controls-export"))
+                AdosButton(t("controls.import"), onClick = actions::importFile, variant = AdosButtonVariant.Secondary, modifier = Modifier.testTag("controls-import"))
+            }
+            SticksCard(state, ::t, actions, ds4.conditioning.deadzoneMin, ds4.conditioning.deadzoneMax)
+            radioRate()
+            TestRow(state, input, ::t, actions)
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(AdosSpacing.S2), verticalArrangement = Arrangement.spacedBy(AdosSpacing.S2)) {
-            AdosButton(t("controls.save"), onClick = actions::save, enabled = state.canSave, modifier = Modifier.testTag("controls-save"))
-            if (state.dirty) AdosButton(stringResource(R.string.controls_cancel), onClick = actions::discard, variant = AdosButtonVariant.Secondary)
-            AdosButton(t("controls.press_a_control"), onClick = actions::startPress, variant = AdosButtonVariant.Secondary, modifier = Modifier.testTag("controls-press"))
-            AdosButton(t("controls.reset"), onClick = actions::resetToDefault, variant = AdosButtonVariant.Secondary, modifier = Modifier.testTag("controls-reset"))
-            AdosButton(t("controls.export"), onClick = actions::exportFile, variant = AdosButtonVariant.Secondary, modifier = Modifier.testTag("controls-export"))
-            AdosButton(t("controls.import"), onClick = actions::importFile, variant = AdosButtonVariant.Secondary, modifier = Modifier.testTag("controls-import"))
-        }
-        SticksCard(state, ::t, actions, ds4.conditioning.deadzoneMin, ds4.conditioning.deadzoneMax)
-        radioRate()
-        TestRow(state, input, ::t, actions)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AdosSpacing.S3)) {
             Text(t("flow.on_screen_sticks"), modifier = Modifier.weight(1f))
             Switch(checked = state.onScreenSticks, onCheckedChange = actions::setOnScreenSticks, modifier = Modifier.testTag("controls-on-screen-sticks"))

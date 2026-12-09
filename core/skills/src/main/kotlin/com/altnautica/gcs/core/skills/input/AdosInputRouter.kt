@@ -8,6 +8,9 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import com.altnautica.gcs.core.skills.MonotonicClock
+import com.altnautica.gcs.core.skills.input.rc.RcChannelReader
+import com.altnautica.gcs.core.skills.input.rc.isRcTransmitter
+import com.altnautica.gcs.core.skills.spec.CockpitSpecRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -28,7 +31,9 @@ data class PadTouch(val x: Float, val y: Float)
  * units); [axes] has the hardware flat range removed. Both have Y positive with the
  * stick pushed up and triggers 0..1. [buttons] is the standard-index bitmask
  * (16 = PS / Home, 17 = touchpad click). [atMs] is the monotonic time of the last
- * motion or key from the pad, for the stale-input rule.
+ * motion or key from the pad, for the stale-input rule. [channels] is CH1..CH32 of an
+ * EdgeTX/OpenTX radio (axes -1..1, buttons ±1), null for every other pad; a radio
+ * leaves [axes] neutral and sets no [buttons] bit.
  */
 data class PadSnapshot(
     val deviceId: Int?,
@@ -39,6 +44,7 @@ data class PadSnapshot(
     val buttons: Int,
     val atMs: Long,
     val touches: List<PadTouch>,
+    val channels: FloatArray? = null,
 ) {
     companion object {
         val Neutral = PadSnapshot(null, 0, 0, GamepadAxes.Neutral, GamepadAxes.Neutral, 0, 0L, emptyList())
@@ -77,6 +83,7 @@ internal fun triggerValue(raw: Float, rangeMin: Float?, rangeMax: Float?): Float
 class AdosInputRouter @Inject constructor(
     @ApplicationContext context: Context,
     private val clock: MonotonicClock,
+    private val spec: CockpitSpecRepository,
 ) : InputRouter {
     private val _axes = MutableStateFlow(GamepadAxes.Neutral)
     private val _buttons = MutableStateFlow(0)
@@ -98,6 +105,14 @@ class AdosInputRouter @Inject constructor(
     private var vendorId = 0
     private var productId = 0
     private var lastPadMs = 0L
+
+    /** The radio channel reader, built on the first radio seen. */
+    private val rcReader by lazy { RcChannelReader(spec.rcTransmitter) }
+
+    /** A radio is active; its CH1..CH32 stay null until its first input after activation or [neutralize] (a fresh switch baseline). */
+    private var rcActive = false
+    private var rcChannels: FloatArray? = null
+    private fun rcInput(): FloatArray? = if (rcActive) rcChannels ?: rcReader.blank().also { rcChannels = it } else null
 
     /** Current stick positions after the hardware flat range. */
     val axes: StateFlow<GamepadAxes> = _axes.asStateFlow()
@@ -188,6 +203,8 @@ class AdosInputRouter @Inject constructor(
         _activeDeviceId.value = id
         vendorId = device?.vendorId ?: 0
         productId = device?.productId ?: 0
+        rcActive = device != null && isRcTransmitter(vendorId, productId, spec.rcTransmitter)
+        rcChannels = null
         if (id == null) {
             touches = emptyList()
             _snapshot.value = PadSnapshot.Neutral
@@ -210,6 +227,7 @@ class AdosInputRouter @Inject constructor(
             buttons = _buttons.value,
             atMs = lastPadMs,
             touches = touches,
+            channels = rcChannels?.copyOf(),
         )
     }
 
@@ -240,8 +258,14 @@ class AdosInputRouter @Inject constructor(
         // only the latest sample, so it is published once per event.
         batching = true
         try {
-            for (i in 0 until event.historySize) applySample(event, device, i)
-            applySample(event, device, -1)
+            val rc = rcInput()
+            if (rc != null) {
+                for (i in 0 until event.historySize) rcReader.axes(event, i, rc)
+                rcReader.axes(event, null, rc)
+            } else {
+                for (i in 0 until event.historySize) applySample(event, device, i)
+                applySample(event, device, -1)
+            }
         } finally {
             batching = false
         }
@@ -389,6 +413,12 @@ class AdosInputRouter @Inject constructor(
             setActive(event.deviceId, event.device)
         }
         lastPadMs = clock.nowMs()
+        // A radio's switches and buttons are channels: they never set a pad button or move UI focus.
+        val rc = rcInput()
+        if (rc != null && rcReader.key(event.keyCode, down, rc)) {
+            publish()
+            return true
+        }
         // L3, R3 and the numbered buttons outside the standard layout carry no index.
         val button = GamepadButton.fromKeyCode(event.keyCode)
         if (button == null) {
@@ -450,6 +480,7 @@ class AdosInputRouter @Inject constructor(
      */
     fun neutralize() {
         touches = emptyList()
+        rcChannels = null
         setAxes(GamepadAxes.Neutral, GamepadAxes.Neutral)
         enterHeld = false
         releaseAll()

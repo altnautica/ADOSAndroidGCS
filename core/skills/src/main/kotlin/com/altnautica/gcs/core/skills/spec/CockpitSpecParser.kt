@@ -24,6 +24,7 @@ enum class CockpitSpecFile(val fileName: String) {
     Tips("tips.json"),
     SensorHealth("sensor-health.json"),
     AlertGroups("alert-groups.json"),
+    RcTransmitter("rc-transmitter.json"),
 }
 
 /** Reads the raw text of one spec file. */
@@ -60,6 +61,7 @@ object CockpitSpecParser {
     fun setupStrings(text: String): SetupStringsSpec = decode(SetupStringsSpec.serializer(), text) { it.v }
     fun tips(text: String): TipsSpec = decode(TipsSpec.serializer(), text) { it.v }
     fun alertGroups(text: String): AlertGroupsSpec = decode(AlertGroupsSpec.serializer(), text) { it.v }
+    fun rcTransmitter(text: String): RcSpec = decode(RcSpec.serializer(), text) { it.v }
 
     /** Parses [file]'s [text] into its model. */
     fun parse(file: CockpitSpecFile, text: String): Any = when (file) {
@@ -75,6 +77,7 @@ object CockpitSpecParser {
         CockpitSpecFile.SetupStrings -> setupStrings(text)
         CockpitSpecFile.Tips -> tips(text)
         CockpitSpecFile.AlertGroups -> alertGroups(text)
+        CockpitSpecFile.RcTransmitter -> rcTransmitter(text)
         // Read by no Android surface yet: checked as well-formed JSON only.
         CockpitSpecFile.SensorHealth -> json.parseToJsonElement(text)
     }

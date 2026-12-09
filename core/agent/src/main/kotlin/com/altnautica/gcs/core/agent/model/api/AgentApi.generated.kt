@@ -2631,6 +2631,7 @@ data class EthernetLeg(
 data class GamepadRecord(
     val connected: Boolean,
     @SerialName("device_id") val deviceId: String,
+    val family: String,
     val name: String,
     val path: String,
     val product: Long,
@@ -3490,6 +3491,7 @@ object AgentRoutes {
     val putV1GroundStationGamepadsPrimary = AgentRoute("PUT", "/api/v1/ground-station/gamepads/primary")
     val getV1GroundStationInput = AgentRoute("GET", "/api/v1/ground-station/input")
     val putV1GroundStationInputBindings = AgentRoute("PUT", "/api/v1/ground-station/input/bindings")
+    val putV1GroundStationInputRc = AgentRoute("PUT", "/api/v1/ground-station/input/rc")
     val getV1GroundStationMesh = AgentRoute("GET", "/api/v1/ground-station/mesh")
     val getV1GroundStationMeshConfig = AgentRoute("GET", "/api/v1/ground-station/mesh/config")
     val putV1GroundStationMeshConfig = AgentRoute("PUT", "/api/v1/ground-station/mesh/config")

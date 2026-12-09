@@ -22,7 +22,7 @@ class ControllerManagerTest {
     private val router = mockk<AdosInputRouter>(relaxed = true) { every { activeDeviceId } returns activeId }
 
     private fun info(id: Int, vendor: Int, product: Int) =
-        ControllerInfo(id, "pad $id", vendor, product, controllerFamily(vendor), batteryPct = null, charging = false)
+        ControllerInfo(id, "pad $id", vendor, product, controllerFamily(vendor, product), batteryPct = null, charging = false)
 
     private fun TestScope.manager(devices: () -> List<ControllerInfo>, settings: ControllerSettings = ControllerSettings()) =
         ControllerManager(router, MutableStateFlow(settings), backgroundScope, devices, platform = null)

@@ -6,6 +6,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import com.altnautica.gcs.core.skills.MonotonicClock
+import com.altnautica.gcs.core.skills.testSpec
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -44,7 +45,7 @@ class AdosInputRouterTest {
 
     private fun router(capture: InputCapture? = capture()): AdosInputRouter {
         val context = mockk<Context>(relaxed = true) { every { getSystemService(InputManager::class.java) } returns null }
-        return AdosInputRouter(context, MonotonicClock { now }).also { it.capture = capture }
+        return AdosInputRouter(context, MonotonicClock { now }, testSpec).also { it.capture = capture }
     }
 
     private fun key(action: Int, code: Int, repeat: Int, gamepad: Boolean = false, device: Int = 1) = mockk<KeyEvent> {

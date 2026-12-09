@@ -46,6 +46,7 @@ import com.altnautica.gcs.core.model.DeviceId
 import com.altnautica.gcs.core.skills.input.controller.ControllerFamily
 import com.altnautica.gcs.core.skills.input.controller.ControllerInfo
 import com.altnautica.gcs.core.skills.input.controller.isDualShock4
+import com.altnautica.gcs.core.skills.input.controller.isRcTransmitter
 import com.altnautica.gcs.feature.settings.R
 
 private const val PCT_STEP = 5
@@ -62,13 +63,16 @@ internal class StatusActions(
 /** A setting's spec title and summary. */
 internal data class SettingText(val title: String, val summary: String)
 
-/** The controller (or the pairing guide) beside its preferences; stacked in portrait. [expo] labels the expo row. */
+/**
+ * The controller (or the pairing guide) beside its preferences; stacked in portrait. [expo] labels the
+ * expo row; [rcLabel] is the model line of an EdgeTX/OpenTX radio.
+ */
 @Composable
-internal fun ControllerStatusTab(state: ControllerUiState, actions: StatusActions, expo: SettingText, padding: PaddingValues) {
+internal fun ControllerStatusTab(state: ControllerUiState, actions: StatusActions, expo: SettingText, rcLabel: String, padding: PaddingValues) {
     val device: LazyListScope.() -> Unit = {
         item(key = "device") {
             val controller = state.controller
-            if (controller != null) ControllerCard(controller) else PairingGuide()
+            if (controller != null) ControllerCard(controller, rcLabel) else PairingGuide()
         }
     }
     val prefs: LazyListScope.() -> Unit = { preferenceItems(state, actions, expo) }
@@ -143,9 +147,10 @@ private fun PercentRow(title: String, summary: String, value: Int, max: Int, onC
 }
 
 @Composable
-private fun ControllerCard(controller: ControllerInfo) {
+private fun ControllerCard(controller: ControllerInfo, rcLabel: String) {
     val colors = AdosTheme.colors
     val model = when {
+        controller.isRcTransmitter() -> rcLabel
         controller.isDualShock4() -> stringResource(R.string.settings_controller_model_ds4)
         controller.family == ControllerFamily.PlayStation -> stringResource(R.string.settings_controller_family_playstation)
         else -> stringResource(R.string.settings_controller_family_generic)
