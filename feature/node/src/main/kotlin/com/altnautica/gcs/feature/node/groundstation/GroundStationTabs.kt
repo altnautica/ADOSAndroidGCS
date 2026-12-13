@@ -117,6 +117,16 @@ private fun RadioView(r: RadioLink, busy: Boolean, onTxPower: (Int) -> Unit, onT
         KeyValueRow(stringResource(R.string.gs_radio_fec), r.fecRecovered?.let { rec -> "$rec / ${r.fecLost ?: "—"}" })
         KeyValueRow(stringResource(R.string.agent_wfb_loss), r.lossPercent.fmt(1, " %"))
         KeyValueRow(stringResource(R.string.gs_radio_mcs), r.mcsIndex.fmtInt())
+        r.backend?.let { backend ->
+            KeyValueRow(
+                stringResource(R.string.gs_radio_path),
+                if (backend == "userspace") {
+                    stringResource(R.string.gs_radio_path_userspace, r.radiodVersion.orEmpty()).trim()
+                } else {
+                    stringResource(R.string.gs_radio_path_kernel)
+                },
+            )
+        }
     }
     r.adapters?.let { RadioAdaptersView(it) }
     NodeCard(stringResource(R.string.gs_radio_settings)) {

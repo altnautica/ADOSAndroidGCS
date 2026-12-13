@@ -242,6 +242,9 @@
     <string name="gs_radio_noise">Noise</string>
     <string name="gs_radio_fec">FEC recovered / lost</string>
     <string name="gs_radio_mcs">MCS</string>
+    <string name="gs_radio_path">Radio path</string>
+    <string name="gs_radio_path_kernel">Kernel driver</string>
+    <string name="gs_radio_path_userspace">Userspace driver %1$s</string>
     <string name="gs_radio_settings">Radio settings</string>
     <string name="gs_radio_channel_unknown">Current channel unknown</string>
     <string name="gs_uplink_title">Uplink</string>

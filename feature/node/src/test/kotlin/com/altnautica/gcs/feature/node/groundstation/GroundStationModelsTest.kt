@@ -74,6 +74,16 @@ class GroundStationModelsTest {
     }
 
     @Test
+    fun radioReadsItsPathFromTheWfbReadOnly() {
+        val userspace = RadioLink.parse(obj("""{"link":{}}"""), obj("""{"backend":"userspace","radiod_version":"0.3.1"}"""))
+        assertEquals("userspace", userspace.backend)
+        assertEquals("0.3.1", userspace.radiodVersion)
+        val unreported = RadioLink.parse(obj("""{"link":{"backend":"kernel"}}"""), null)
+        assertNull(unreported.backend)
+        assertNull(unreported.radiodVersion)
+    }
+
+    @Test
     fun theUplinkReadsStandbyWithItsHolderNullWhileUnreportedAndAbsentOnOlderAgents() {
         val standby = RadioLink.parse(
             obj(

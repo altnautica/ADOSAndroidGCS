@@ -89,6 +89,10 @@ data class RadioLink(
      * `gs_repairing` alert.
      */
     val repairing: Boolean = false,
+    /** The radio path from `/wfb`: `kernel` or `userspace`; null before the radio reports it. */
+    val backend: String? = null,
+    /** The userspace radio driver's version from `/wfb`. */
+    val radiodVersion: String? = null,
 ) {
     companion object {
         fun parse(status: JsonObject, wfb: JsonObject?): RadioLink {
@@ -114,6 +118,8 @@ data class RadioLink(
                 uplinkReported = status.containsKey("uplink"),
                 uplink = StationUplink.parse(status.obj("uplink")),
                 repairing = link.obj("pair_rearm")?.let { it.bool("active") == true && it.str("cause") == "mis_keyed" } == true,
+                backend = wfb?.str("backend"),
+                radiodVersion = wfb?.str("radiod_version"),
             )
         }
 
