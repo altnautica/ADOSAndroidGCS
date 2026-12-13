@@ -682,12 +682,14 @@ data class GroundStationStatus(
 )
 
 /**
- * `GET /wfb`: the channel the radio is tuned to and its effective TX power,
- * each `null` when the radio is not reporting it.
+ * `GET /wfb`: the channel the radio is tuned to, its effective TX power and
+ * the radio path, each `null` when the radio is not reporting it.
  */
 @Serializable
 data class GsWfbView(
+    val backend: String? = null,
     val channel: Long? = null,
+    @SerialName("radiod_version") val radiodVersion: String? = null,
     @SerialName("tx_power_dbm") val txPowerDbm: Double? = null,
 )
 
