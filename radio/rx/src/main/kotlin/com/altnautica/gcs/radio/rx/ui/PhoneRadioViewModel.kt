@@ -45,7 +45,7 @@ import javax.inject.Inject
 /** The USB radio as the screen shows it. */
 sealed interface DongleUi {
     data object None : DongleUi
-    data class Unsupported(val productId: Int) : DongleUi
+    data class Unsupported(val productId: Int, val chip: String) : DongleUi
     data class NeedsPermission(val chip: String) : DongleUi
     data class Ready(val chip: String) : DongleUi
 }
@@ -273,7 +273,7 @@ class PhoneRadioViewModel @Inject constructor(
 
     private fun toUi(status: DongleStatus): DongleUi = when (status) {
         DongleStatus.None -> DongleUi.None
-        is DongleStatus.Unsupported -> DongleUi.Unsupported(status.productId)
+        is DongleStatus.Unsupported -> DongleUi.Unsupported(status.productId, status.chip)
         is DongleStatus.NeedsPermission -> DongleUi.NeedsPermission(status.chip)
         is DongleStatus.Ready -> DongleUi.Ready(status.chip)
     }

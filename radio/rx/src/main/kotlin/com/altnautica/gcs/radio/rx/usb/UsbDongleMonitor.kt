@@ -25,8 +25,8 @@ import javax.inject.Singleton
 sealed interface DongleStatus {
     data object None : DongleStatus
 
-    /** A radio sold under the same name but built on a chipset the receiver cannot drive. */
-    data class Unsupported(val productId: Int) : DongleStatus
+    /** A Realtek radio the driver does not bind, with its chip. */
+    data class Unsupported(val productId: Int, val chip: String) : DongleStatus
     data class NeedsPermission(val device: UsbDevice, val chip: String) : DongleStatus
     data class Ready(val device: UsbDevice, val chip: String) : DongleStatus
 }
@@ -42,11 +42,14 @@ class UsbDongleMonitor @Inject constructor(@ApplicationContext private val conte
         val devices = manager.deviceList.values
         val supported = devices.firstOrNull { RadioDongles.isSupported(it.vendorId, it.productId) }
         if (supported != null) {
-            val chip = chipName(supported.productId)
+            val chip = RadioDongles.SUPPORTED_CHIP
             return if (manager.hasPermission(supported)) DongleStatus.Ready(supported, chip) else DongleStatus.NeedsPermission(supported, chip)
         }
-        val lookalike = devices.firstOrNull { RadioDongles.isUnsupportedLookalike(it.vendorId, it.productId) }
-        return if (lookalike != null) DongleStatus.Unsupported(lookalike.productId) else DongleStatus.None
+        for (d in devices) {
+            val chip = RadioDongles.unsupportedChip(d.vendorId, d.productId) ?: continue
+            return DongleStatus.Unsupported(d.productId, chip)
+        }
+        return DongleStatus.None
     }
 
     /**
@@ -115,7 +118,5 @@ class UsbDongleMonitor @Inject constructor(@ApplicationContext private val conte
     companion object {
         private const val RESCAN_MS = 2_000L
         private const val ACTION_PERMISSION = "com.altnautica.gcs.radio.rx.USB_PERMISSION"
-
-        fun chipName(productId: Int): String = if (productId == 0xA81A) "RTL8812EU" else "RTL8812AU"
     }
 }

@@ -7,7 +7,7 @@
     <string name="phone_radio_section_dongle">USB radio</string>
     <string name="phone_radio_dongle_none_title">No USB radio attached</string>
     <string name="phone_radio_dongle_none_message">Plug an RTL8812EU or RTL8812AU USB radio into this phone with a USB OTG adapter. A powered hub keeps the radio stable.</string>
-    <string name="phone_radio_dongle_unsupported">This radio (0bda:%1$04x) is an RTL8812BU, a different chipset that cannot be used. Use an RTL8812EU or RTL8812AU radio.</string>
+    <string name="phone_radio_dongle_unsupported">This radio (0bda:%1$04x) is an %2$s, which the phone radio does not drive. Use an RTL8812EU radio.</string>
     <string name="phone_radio_dongle_permission">%1$s attached. Allow USB access to use it.</string>
     <string name="phone_radio_dongle_allow">Allow USB access</string>
     <string name="phone_radio_dongle_ready">%1$s ready</string>

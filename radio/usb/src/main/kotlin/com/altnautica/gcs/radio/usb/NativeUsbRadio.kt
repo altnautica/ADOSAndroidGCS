@@ -2,8 +2,9 @@
 package com.altnautica.gcs.radio.usb
 
 /**
- * The native USB radio driver. Loaded only inside the radio service process;
- * every call except [load] needs a handle from [nativeOpen].
+ * The native RTL8812EU driver (`libados_radiod.so`). Loaded only inside the
+ * radio service process; every call except [load] needs a handle from
+ * [nativeOpen].
  */
 internal object NativeUsbRadio {
 
@@ -13,14 +14,14 @@ internal object NativeUsbRadio {
         if (loaded) return
         synchronized(this) {
             if (!loaded) {
-                System.loadLibrary("ados_usbradio")
+                System.loadLibrary("ados_radiod")
                 loaded = true
             }
         }
     }
 
-    /** Opens and claims the radio behind [fd]; throws IllegalStateException with a readable reason. */
-    @JvmStatic external fun nativeOpen(fd: Int, lockDir: String): Long
+    /** Opens and claims the radio behind [fd] (owned from here); throws IllegalStateException with a readable reason. */
+    @JvmStatic external fun nativeOpen(fd: Int): Long
 
     /**
      * Brings the chip up on [channel] (blocking, about two seconds) and starts

@@ -61,7 +61,7 @@ class UsbRadioService : Service() {
             synchronized(lock) {
                 closeLocked()
                 // The native driver owns the descriptor from here.
-                handle = NativeUsbRadio.nativeOpen(usbFd.detachFd(), cacheDir.absolutePath)
+                handle = NativeUsbRadio.nativeOpen(usbFd.detachFd())
             }
             Log.i(TAG, "radio %04x:%04x opened".format(vendorId, productId))
         }

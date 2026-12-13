@@ -131,7 +131,7 @@ private fun DongleSection(dongle: DongleUi, onAllowUsb: () -> Unit) {
             message = stringResource(R.string.phone_radio_dongle_none_message),
         )
         is DongleUi.Unsupported -> Body {
-            StatusChip(StatusLevel.Error, stringResource(R.string.phone_radio_dongle_unsupported, dongle.productId))
+            StatusChip(StatusLevel.Error, stringResource(R.string.phone_radio_dongle_unsupported, dongle.productId, dongle.chip))
         }
         is DongleUi.NeedsPermission -> Body {
             StatusChip(StatusLevel.Warning, stringResource(R.string.phone_radio_dongle_permission, dongle.chip))
