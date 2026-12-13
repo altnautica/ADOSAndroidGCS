@@ -128,9 +128,10 @@ class GroundStationModelsTest {
     fun meshReadsAgentRoleShape() {
         val m = MeshState.parse(
             obj("""{"role":"receiver","configured":"receiver","supported":["direct","relay","receiver"]}"""),
-            obj("""{"up":true,"neighbors":[{"mac":"m1","tq":200}],"gateways":[{"mac":"g1","selected":true}]}"""),
+            obj("""{"up":true,"carrier":"raw","neighbors":[{"mac":"m1","tq":200}],"gateways":[{"mac":"g1","selected":true}]}"""),
         )
         assertEquals("receiver", m.role)
+        assertEquals("raw", m.carrier)
         assertEquals(1, m.neighbors.size)
         assertTrue(m.gateways.single().selected)
         assertEquals(PairWindow(true, 9L, "123456", listOf("d1"), listOf("d1")), PairWindow.parse(obj("""{"open":true,"closes_at_ms":9,"code":"123456","pending":[{"device_id":"d1"}],"approvals":{"d1":5}}""")))

@@ -235,6 +235,8 @@ data class MeshState(
     val up: Boolean?,
     val partition: Boolean?,
     val meshId: String?,
+    /** The carrier the mesh runs on (`raw` on the raw-injection carrier). */
+    val carrier: String? = null,
     val neighbors: List<MeshNeighbor>,
     val gateways: List<MeshGateway>,
 ) {
@@ -247,6 +249,7 @@ data class MeshState(
             up = mesh?.bool("up"),
             partition = mesh?.bool("partition"),
             meshId = mesh?.str("mesh_id"),
+            carrier = mesh?.str("carrier"),
             neighbors = mesh?.arr("neighbors")?.objects().orEmpty().mapNotNull { n ->
                 n.str("mac")?.let { MeshNeighbor(it, n.int("tq"), n.long("last_seen_ms")) }
             },

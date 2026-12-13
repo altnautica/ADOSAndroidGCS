@@ -317,6 +317,8 @@
     <string name="gs_mesh_down">Mesh down</string>
     <string name="gs_mesh_partition">Mesh partitioned</string>
     <string name="gs_mesh_id">Mesh ID</string>
+    <string name="gs_mesh_carrier">Carrier</string>
+    <string name="gs_mesh_carrier_raw">Raw injection</string>
     <string name="gs_mesh_neighbors">Neighbors</string>
     <string name="gs_mesh_gateway_selected">%1$s (gateway)</string>
     <string name="gs_pair_window">Relay pairing</string>

@@ -223,6 +223,10 @@ private fun MeshView(m: MeshState, window: PairWindow?, busy: Boolean, vm: Groun
                 ),
             )
             KeyValueRow(stringResource(R.string.gs_mesh_id), m.meshId)
+            KeyValueRow(
+                stringResource(R.string.gs_mesh_carrier),
+                if (m.carrier == "raw") stringResource(R.string.gs_mesh_carrier_raw) else m.carrier,
+            )
             KeyValueRow(stringResource(R.string.gs_mesh_neighbors), m.neighbors.size.toString())
             m.neighbors.forEach { KeyValueRow(it.mac, it.tq?.let { tq -> "TQ $tq" }) }
             m.gateways.forEach { g ->

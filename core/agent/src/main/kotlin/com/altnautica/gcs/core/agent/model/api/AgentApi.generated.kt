@@ -900,18 +900,22 @@ data class MeshConfigRead(
     val configError: String? = null,
     @SerialName("interface_override") val interfaceOverride: String? = null,
     @SerialName("mesh_id") val meshId: String? = null,
+    @SerialName("raw_channel") val rawChannel: Long? = null,
+    @SerialName("share_pct") val sharePct: Long? = null,
 )
 
 /**
- * The `PUT .../mesh/config` body: three optional fields, each applied only when present.
- * `validate_mesh_config` holds `carrier` to `802.11s`/`ibss`, `channel` to 1..=13 and `mesh_id`
- * to a 1..=32-byte printable name before anything is written.
+ * The `PUT .../mesh/config` body: four optional fields, each applied only when present.
+ * `validate_mesh_config` holds `carrier` to `802.11s`/`ibss`/`raw`, `channel` to 1..=13,
+ * `raw_channel` to the 5 GHz channels 36..=177 and `mesh_id` to a 1..=32-byte printable name
+ * before anything is written.
  */
 @Serializable
 data class MeshConfigUpdate(
     val carrier: String? = null,
     val channel: Long? = null,
     @SerialName("mesh_id") val meshId: String? = null,
+    @SerialName("raw_channel") val rawChannel: Long? = null,
 )
 
 /**
@@ -924,6 +928,7 @@ data class MeshConfigWritten(
     val carrier: String,
     val channel: Long,
     @SerialName("mesh_id") val meshId: JsonElement? = null,
+    @SerialName("raw_channel") val rawChannel: Long,
 )
 
 /**
@@ -2746,6 +2751,7 @@ data class MediamtxStatus(
  */
 @Serializable
 data class MeshBlock(
+    val carrier: JsonElement? = null,
     @SerialName("mesh_id") val meshId: JsonElement? = null,
     val partition: Boolean? = null,
     @SerialName("peer_count") val peerCount: Long? = null,
