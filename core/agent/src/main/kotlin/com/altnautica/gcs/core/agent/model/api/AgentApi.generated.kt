@@ -2362,7 +2362,8 @@ data class ZoomRequest(
  *
  * `rxtx` receives and carries the transmit lanes, `rx` only receives, `tx`
  * only transmits, and `mesh` is left out of WFB entirely for the batman-adv
- * mesh carrier.
+ * mesh carrier. `survey` measures channel activity for the hop target (the
+ * userspace radio driver), and `idle` is left untouched.
  */
 typealias AdapterRole = String
 
