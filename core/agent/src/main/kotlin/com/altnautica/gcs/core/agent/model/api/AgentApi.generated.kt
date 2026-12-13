@@ -33,6 +33,27 @@ data class AcceptCodeResponse(
 )
 
 /**
+ * The `PUT .../adapters/role` body: exactly one matcher and the role.
+ */
+@Serializable
+data class AdapterRoleUpdate(
+    val mac: String? = null,
+    val role: AdapterRole,
+    @SerialName("usb_path") val usbPath: String? = null,
+)
+
+/**
+ * The stored assignment.
+ */
+@Serializable
+data class AdapterRoleWritten(
+    @SerialName("matched_by") val matchedBy: String,
+    val matcher: String,
+    @SerialName("restart_required") val restartRequired: Boolean,
+    val role: AdapterRole,
+)
+
+/**
  * The `GET /api/status` body. The body mixes snake_case and camelCase keys,
  * so each camelCase field carries its own rename. `board` is the HAL board
  * dict the detector persists (its shape belongs to the detector); the camera
@@ -3595,6 +3616,7 @@ object AgentRoutes {
     val wsV1PilotStream = AgentRoute("WS", "/api/v1/pilot/stream")
     val getV1PluginsCatalog = AgentRoute("GET", "/api/v1/plugins/catalog")
     val getV1RadioAdapters = AgentRoute("GET", "/api/v1/radio/adapters")
+    val putV1RadioAdaptersRole = AgentRoute("PUT", "/api/v1/radio/adapters/role")
     val deleteV1SecurityApiKey = AgentRoute("DELETE", "/api/v1/security/api-key")
     val postV1SecurityApiKeyRotate = AgentRoute("POST", "/api/v1/security/api-key/rotate")
     val getV1Sensors = AgentRoute("GET", "/api/v1/sensors")
