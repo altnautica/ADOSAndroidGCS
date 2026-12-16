@@ -10,7 +10,7 @@ class AgentSectionSettingsTest {
     fun visionOpensVideoAndVision() = assertEquals("videoVision", AgentSection.forSettings("vision"))
 
     @Test
-    fun aSectionOfTheSameIdOpensItself() = assertEquals("cloud", AgentSection.forSettings("cloud"))
+    fun aSectionOfTheSameIdOpensItself() = assertEquals("remoteAccess", AgentSection.forSettings("remoteAccess"))
 
     @Test
     fun aSectionThisPageLacksOpensTheList() = assertNull(AgentSection.forSettings("sensors"))

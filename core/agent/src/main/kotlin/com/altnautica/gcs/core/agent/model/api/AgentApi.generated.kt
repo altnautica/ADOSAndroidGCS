@@ -9,30 +9,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /**
- * The `POST /api/pairing/accept` request body: the code Mission Control
- * generated.
- */
-@Serializable
-data class AcceptCodeRequest(
-    val code: String,
-)
-
-/**
- * The `POST /api/pairing/accept` reply. Every field is always present, null
- * where it does not apply: `ok` carries the outcome, `error` + `message` a
- * failure, the other three a success.
- */
-@Serializable
-data class AcceptCodeResponse(
-    @SerialName("device_id") val deviceId: String? = null,
-    val error: String? = null,
-    val message: String? = null,
-    val ok: Boolean,
-    @SerialName("owner_id") val ownerId: String? = null,
-    @SerialName("paired_at") val pairedAt: Double? = null,
-)
-
-/**
  * The `PUT .../adapters/role` body: exactly one matcher and the role.
  */
 @Serializable
@@ -83,6 +59,7 @@ data class AgentStatus(
     val perceptionOffloadTarget: String? = null,
     val perceptionTier: String,
     val profile: String,
+    @SerialName("remote_access") val remoteAccess: RemoteAccessSummary,
     val role: String? = null,
     @SerialName("share_on_lan") val shareOnLan: Boolean,
     val sim: Boolean,
@@ -315,21 +292,6 @@ data class ClaimRequest(
 )
 
 /**
- * The relay's live link state.
- */
-@Serializable
-data class CloudLink(
-    @SerialName("broker_connected") val brokerConnected: Boolean? = null,
-    @SerialName("cloud_url_set") val cloudUrlSet: Boolean,
-    @SerialName("generated_at_ms") val generatedAtMs: Long? = null,
-    @SerialName("last_heartbeat_error") val lastHeartbeatError: String? = null,
-    @SerialName("last_heartbeat_ok_ms") val lastHeartbeatOkMs: Long? = null,
-    @SerialName("last_heartbeat_status") val lastHeartbeatStatus: Long? = null,
-    val paired: Boolean,
-    val version: Long,
-)
-
-/**
  * The `POST /api/command` answer, fields in sorted-key order. Each command
  * adds its own fields to `status` and `cmd`; a command the flight controller
  * ran carries `ack`, one the pilot ran carries `via` and `action`.
@@ -433,8 +395,8 @@ data class DashboardPinStatus(
  */
 @Serializable
 data class DashboardSnapshot(
-    val cloud: DashboardCloud,
     val fc: DashboardFc,
+    val node: DashboardNode,
     val video: DashboardVideo,
 )
 
@@ -1193,14 +1155,6 @@ data class PairWindowOpened(
 )
 
 /**
- * `GET /api/pairing/code` while unpaired.
- */
-@Serializable
-data class PairingCode(
-    val code: String,
-)
-
-/**
  * `GET /api/pairing/info`: the node-identity probe. Every field is present
  * even when null; the GCS keys off exact field presence.
  */
@@ -1217,7 +1171,6 @@ data class PairingInfo(
     @SerialName("owner_id") val ownerId: String? = null,
     val paired: Boolean,
     @SerialName("paired_at") val pairedAt: Double? = null,
-    @SerialName("pairing_code") val pairingCode: String? = null,
     val profile: String,
     val radio: JsonElement? = null,
     @SerialName("radio_paired") val radioPaired: Boolean,
@@ -2045,6 +1998,51 @@ data class SystemResources(
     val temperatures: Map<String, Double>,
 )
 
+/**
+ * The connect body: an optional auth key for an unattended login.
+ */
+@Serializable
+data class TailscaleConnectRequest(
+    @SerialName("auth_key") val authKey: String? = null,
+)
+
+/**
+ * The connect answer: the state, and the login link while a login is pending.
+ */
+@Serializable
+data class TailscaleConnectResult(
+    @SerialName("auth_url") val authUrl: String? = null,
+    val status: TailscaleStatus,
+)
+
+/**
+ * The HTTPS publish body.
+ */
+@Serializable
+data class TailscaleHttpsRequest(
+    val enabled: Boolean,
+)
+
+/**
+ * Tailscale's state on this node, as the remote-access API and the
+ * `tailscale-status` sidecar carry it.
+ */
+@Serializable
+data class TailscaleStatus(
+    @SerialName("auth_url") val authUrl: String? = null,
+    @SerialName("backend_state") val backendState: String? = null,
+    @SerialName("dns_name") val dnsName: String? = null,
+    @SerialName("https_available") val httpsAvailable: Boolean,
+    @SerialName("install_job") val installJob: InstallJob? = null,
+    val installed: Boolean,
+    val ips: List<String>,
+    val schema: Long,
+    val serve: ServeState,
+    val tailnet: String? = null,
+    @SerialName("updated_at_ms") val updatedAtMs: Long,
+    val version: String? = null,
+)
+
 @Serializable
 data class TicketRequest(
     val scope: String,
@@ -2080,11 +2078,10 @@ data class TxPowerRequest(
 )
 
 /**
- * `POST /api/pairing/unpair`: the node is unpaired and holds a fresh code.
+ * `POST /api/pairing/unpair`: the node is unpaired.
  */
 @Serializable
 data class UnpairAnswer(
-    @SerialName("new_code") val newCode: String,
     val status: String,
 )
 
@@ -2308,15 +2305,6 @@ data class WfbChannelWrite(
 )
 
 /**
- * `GET /api/wfb/pair/failover-status`. Fields in sorted wire order.
- */
-@Serializable
-data class WfbFailover(
-    @SerialName("failover_state") val failoverState: String? = null,
-    val stale: Boolean,
-)
-
-/**
  * `GET /api/v1/network/client/status`: the station state as the Wi-Fi
  * manager reports it (each field null when it does not say). Fields in
  * sorted wire order.
@@ -2474,6 +2462,14 @@ data class BluetoothDevice(
 )
 
 /**
+ * Whether the Cloudflare tunnel is configured on.
+ */
+@Serializable
+data class CloudflareSummary(
+    val enabled: Boolean,
+)
+
+/**
  * The flight controller's `COMMAND_ACK` for the command, fields in sorted-key
  * order. Only `observed` is present when no ACK arrived.
  */
@@ -2499,16 +2495,6 @@ typealias CommandStatus = String
 data class DashboardBattery(
     val remaining: Double? = null,
     val voltage: Double? = null,
-)
-
-/**
- * The cloud slice: server posture, device id and the caller's pairing code.
- */
-@Serializable
-data class DashboardCloud(
-    @SerialName("drone_id") val droneId: String,
-    val mode: String? = null,
-    @SerialName("pairing_code") val pairingCode: String,
 )
 
 /**
@@ -2540,6 +2526,14 @@ data class DashboardGps(
     @SerialName("fix_type") val fixType: Long? = null,
     val hdop: Double? = null,
     @SerialName("satellites_visible") val satellitesVisible: Long? = null,
+)
+
+/**
+ * The node slice: the device id.
+ */
+@Serializable
+data class DashboardNode(
+    @SerialName("drone_id") val droneId: String,
 )
 
 /**
@@ -2690,6 +2684,20 @@ data class HeroSlot(
     val profile: String,
     val slot: Long,
 )
+
+/**
+ * The Tailscale install job.
+ */
+@Serializable
+data class InstallJob(
+    @SerialName("log_tail") val logTail: List<String>,
+    val state: InstallState,
+)
+
+/**
+ * Where the install job is.
+ */
+typealias InstallState = String
 
 /**
  * A rule currently firing, or quiet for less than [`HYSTERESIS_MS`].
@@ -2981,6 +2989,7 @@ data class PluginInstallRecord(
     val source: PluginSource,
     @SerialName("source_uri") val sourceUri: String? = null,
     val status: PluginStatus,
+    @SerialName("update_available") val updateAvailable: PluginUpdateAvailable? = null,
     val version: String,
 )
 
@@ -3045,6 +3054,14 @@ typealias PluginSource = String
  * An installed plugin's lifecycle status, as the plugin state names it.
  */
 typealias PluginStatus = String
+
+/**
+ * A newer version the registry publishes for an install.
+ */
+@Serializable
+data class PluginUpdateAvailable(
+    val version: String,
+)
 
 @Serializable
 data class Prediction(
@@ -3133,6 +3150,15 @@ data class RelayedPeer(
 )
 
 /**
+ * The `remote_access` block of `GET /api/status`.
+ */
+@Serializable
+data class RemoteAccessSummary(
+    val cloudflare: CloudflareSummary,
+    val tailscale: TailscaleSummary,
+)
+
+/**
  * The restart verdict: `ok` once the restart is confirmed, `error` otherwise.
  */
 typealias RestartStatus = String
@@ -3163,6 +3189,21 @@ data class ScannedDevice(
     val mac: String,
     val name: String,
     val rssi: JsonElement? = null,
+)
+
+/**
+ * How the control front is published over HTTPS.
+ */
+typealias ServeMode = String
+
+/**
+ * The HTTPS publish of the control front on the tailnet.
+ */
+@Serializable
+data class ServeState(
+    val enabled: Boolean,
+    val mode: ServeMode? = null,
+    val url: String? = null,
 )
 
 /**
@@ -3231,6 +3272,20 @@ data class SystemHealth(
     @SerialName("memory_percent") val memoryPercent: Double? = null,
     val temperature: Double? = null,
     val timestamp: String,
+)
+
+/**
+ * The one-word Tailscale state the agent status carries.
+ */
+typealias TailscaleState = String
+
+/**
+ * The Tailscale summary on `GET /api/status`.
+ */
+@Serializable
+data class TailscaleSummary(
+    val state: TailscaleState,
+    val url: String? = null,
 )
 
 typealias TransitionState = String
@@ -3410,7 +3465,6 @@ data class AgentRoute(val method: String, val path: String) {
 object AgentRoutes {
     val postWsTicket = AgentRoute("POST", "/api/_ws/ticket")
     val postCanPassthrough = AgentRoute("POST", "/api/can/passthrough")
-    val getCloudLink = AgentRoute("GET", "/api/cloud/link")
     val postCommand = AgentRoute("POST", "/api/command")
     val getCommands = AgentRoute("GET", "/api/commands")
     val getConfig = AgentRoute("GET", "/api/config")
@@ -3425,19 +3479,17 @@ object AgentRoutes {
     val getFleetEnrollment = AgentRoute("GET", "/api/fleet/enrollment")
     val getFleetPeers = AgentRoute("GET", "/api/fleet/peers")
     val getLogs = AgentRoute("GET", "/api/logs")
-    val postLogsPush = AgentRoute("POST", "/api/logs/push")
     val getLogsStream = AgentRoute("GET", "/api/logs/stream")
     val getMavlinkPorts = AgentRoute("GET", "/api/mavlink/ports")
     val getMavlinkSigningCapability = AgentRoute("GET", "/api/mavlink/signing/capability")
     val getMavlinkSigningCounters = AgentRoute("GET", "/api/mavlink/signing/counters")
     val postMavlinkSigningDisableOnFc = AgentRoute("POST", "/api/mavlink/signing/disable-on-fc")
     val postMavlinkSigningEnrollFc = AgentRoute("POST", "/api/mavlink/signing/enroll-fc")
+    val wsMavlinkWs = AgentRoute("WS", "/api/mavlink/ws")
     val postMcpRevoke = AgentRoute("POST", "/api/mcp/revoke")
     val getMcpStatus = AgentRoute("GET", "/api/mcp/status")
     val postMcpTokens = AgentRoute("POST", "/api/mcp/tokens")
-    val postPairingAccept = AgentRoute("POST", "/api/pairing/accept")
     val postPairingClaim = AgentRoute("POST", "/api/pairing/claim")
-    val getPairingCode = AgentRoute("GET", "/api/pairing/code")
     val getPairingInfo = AgentRoute("GET", "/api/pairing/info")
     val postPairingUnpair = AgentRoute("POST", "/api/pairing/unpair")
     val getParams = AgentRoute("GET", "/api/params")
@@ -3477,6 +3529,11 @@ object AgentRoutes {
     val postPluginsByPluginIdXByRest = AgentRoute("POST", "/api/plugins/{plugin_id}/x/{*rest}")
     val putPluginsByPluginIdXByRest = AgentRoute("PUT", "/api/plugins/{plugin_id}/x/{*rest}")
     val postRelayPeerSecret = AgentRoute("POST", "/api/relay/peer-secret")
+    val getRemoteAccessTailscale = AgentRoute("GET", "/api/remote-access/tailscale")
+    val postRemoteAccessTailscaleConnect = AgentRoute("POST", "/api/remote-access/tailscale/connect")
+    val postRemoteAccessTailscaleHttps = AgentRoute("POST", "/api/remote-access/tailscale/https")
+    val postRemoteAccessTailscaleInstall = AgentRoute("POST", "/api/remote-access/tailscale/install")
+    val postRemoteAccessTailscaleLogout = AgentRoute("POST", "/api/remote-access/tailscale/logout")
     val getServices = AgentRoute("GET", "/api/services")
     val postServicesByNameRestart = AgentRoute("POST", "/api/services/{name}/restart")
     val getStatus = AgentRoute("GET", "/api/status")
@@ -3657,7 +3714,6 @@ object AgentRoutes {
     val getWfbHistory = AgentRoute("GET", "/api/wfb/history")
     val getWfbPair = AgentRoute("GET", "/api/wfb/pair")
     val putWfbPairAutoPair = AgentRoute("PUT", "/api/wfb/pair/auto-pair")
-    val getWfbPairFailoverStatus = AgentRoute("GET", "/api/wfb/pair/failover-status")
     val getWfbPairLocalBind = AgentRoute("GET", "/api/wfb/pair/local-bind")
     val postWfbPairLocalBind = AgentRoute("POST", "/api/wfb/pair/local-bind")
     val postWfbPairLocalBindCancel = AgentRoute("POST", "/api/wfb/pair/local-bind/cancel")

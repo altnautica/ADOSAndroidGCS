@@ -3,7 +3,6 @@ package com.altnautica.gcs.core.agent.pairing
 import com.altnautica.gcs.core.agent.AgentClientFactory
 import com.altnautica.gcs.core.agent.AgentEndpoints
 import com.altnautica.gcs.core.agent.VersionCache
-import com.altnautica.gcs.core.agent.discovery.LanDiscovery
 import com.altnautica.gcs.core.agent.http.AgentEndpoint
 import com.altnautica.gcs.core.agent.http.AgentHttp
 import com.altnautica.gcs.core.data.vault.CredentialVault
@@ -42,7 +41,7 @@ class PairingServiceVaultTest {
         server.start()
         host = "${server.hostName}:${server.port}"
         val factory = AgentClientFactory(AgentHttp(OkHttpClient()), endpoints, VersionCache())
-        service = PairingService(factory, mockk<LanDiscovery>(relaxed = true), vault)
+        service = PairingService(factory, vault)
         coEvery { vault.requireWritable() } just runs
         coEvery { vault.installId() } returns "android-install"
         coEvery { endpoints.endpointFor(DeviceId("d1")) } returns AgentEndpoint(DeviceId("d1"), server.url("/"), "key-1")

@@ -189,28 +189,6 @@ class ExtensionHandlersTest {
     }
 
     @Test
-    fun queuedCommandIsReportedAsQueuedNotFailed() = runTest {
-        runResult = CommandResult.Queued("r-42")
-        val notices = mutableListOf<ExtensionNotice>()
-        backgroundScope.launch { notifier.notices.collect { notices += it } }
-        val h = factory().create("com.example.ext", NODE, "m1")
-        runCurrent()
-        var result: JsonElement? = null
-        val job = backgroundScope.launch { result = h.call("command.send", """{"command":"land"}""") }
-        runCurrent()
-        confirm.answer(confirm.pending.value.single().id, true)
-        runCurrent()
-        job.join()
-        val r = result!!.jsonObject
-        assertEquals("true", r["ok"]!!.jsonPrimitive.content)
-        assertEquals("true", r["queued"]!!.jsonPrimitive.content)
-        assertEquals("r-42", r["receipt"]!!.jsonPrimitive.content)
-        runCurrent()
-        assertEquals(NoticeLevel.Info, notices.single().level)
-        assertTrue(notices.single().message.contains("queued"))
-    }
-
-    @Test
     fun armingIsNeverReachableFromExtensions() = runTest {
         val h = factory().create("com.example.ext", NODE, "m1")
         val r = h.call("command.send", """{"command":"arm"}""")!!.jsonObject
@@ -226,9 +204,9 @@ class ExtensionHandlersTest {
         assertEquals("true", r["ok"]!!.jsonPrimitive.content)
         assertEquals(Triple("com.example.ext", "gain", JsonPrimitive(3) as JsonElement), api.writes.single())
 
-        val cloud = factory(listOf(Reach.CloudLive)).create("com.example.ext", NODE, "m2")
+        val radio = factory(listOf(Reach.PhoneRadio)).create("com.example.ext", NODE, "m2")
         runCurrent()
-        val denied = cloud.call("command.send", """{"command":"plugin.config.write","args":{"key":"gain","value":4}}""")!!.jsonObject
+        val denied = radio.call("command.send", """{"command":"plugin.config.write","args":{"key":"gain","value":4}}""")!!.jsonObject
         assertEquals("false", denied["ok"]!!.jsonPrimitive.content)
         assertEquals(1, api.writes.size)
     }
@@ -261,12 +239,5 @@ class ExtensionHandlersTest {
         h.call("events.publish", """{"topic":"plugin.com.example.ext.ping","payload":1}""")
         bus.publish("plugin.com.example.ext.state", JsonPrimitive(2), ExtensionEventBus.agentStateOrigin("com.example.ext", NODE))
         assertEquals(listOf("plugin.com.example.ext.ping"), rec.events.map { it.first })
-    }
-
-    @Test
-    fun cloudRecordsAnswerUnsupported() = runTest {
-        val h = factory().create("com.example.ext", NODE, "m1")
-        val e = runCatching { h.call("records.list", "{}") }.exceptionOrNull() as BridgeException
-        assertEquals(ExtensionHandlersFactory.UNSUPPORTED, e.code)
     }
 }

@@ -1,6 +1,5 @@
 package com.altnautica.gcs.di
 
-import com.altnautica.gcs.core.link.queue.QueuedCommandSink
 import com.altnautica.gcs.core.model.NodeSource
 import com.altnautica.gcs.core.model.SkillContributor
 import com.altnautica.gcs.core.model.TransportProvider
@@ -16,14 +15,12 @@ class LinkGraphReport @Inject constructor(
     private val transports: Set<@JvmSuppressWildcards TransportProvider>,
     private val videoFactories: Set<@JvmSuppressWildcards VideoSourceFactory>,
     private val skillContributors: Set<@JvmSuppressWildcards SkillContributor>,
-    private val queuedSinks: Set<@JvmSuppressWildcards QueuedCommandSink>,
 ) {
     fun lines(): List<String> = listOf(
         line("NodeSource", nodeSources),
         line("TransportProvider", transports),
         line("VideoSourceFactory", videoFactories),
         line("SkillContributor", skillContributors),
-        line("QueuedCommandSink", queuedSinks),
     )
 
     internal companion object {

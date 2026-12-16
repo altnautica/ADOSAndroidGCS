@@ -341,7 +341,6 @@ class SkillSession internal constructor(
 
     private fun resultNotice(skillId: String, result: CommandResult): SkillNotice? = when (result) {
         CommandResult.Accepted -> null
-        is CommandResult.Queued -> SkillNotice(skillId, NoticeLevel.Info, SkillReason.COMMAND_QUEUED, null)
         is CommandResult.Rejected -> SkillNotice(skillId, NoticeLevel.Error, SkillReason.COMMAND_REJECTED, result.reason.ifBlank { null })
         CommandResult.Timeout -> SkillNotice(skillId, NoticeLevel.Error, SkillReason.COMMAND_TIMEOUT, null)
         CommandResult.Unsupported -> SkillNotice(skillId, NoticeLevel.Error, SkillReason.COMMAND_UNSUPPORTED, null)

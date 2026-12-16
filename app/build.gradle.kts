@@ -43,7 +43,6 @@ android {
         versionCode = 19
         versionName = "0.9.0"
 
-        buildConfigField("String", "CONVEX_URL", "\"${localProperty("ados.convexUrl")}\"")
         buildConfigField("String", "MAP_TOKEN", "\"${localProperty("ados.mapToken")}\"")
     }
 
@@ -91,7 +90,6 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
             excludes += "/META-INF/INDEX.LIST"
-            excludes += "/META-INF/io.netty.versions.properties"
         }
     }
 
@@ -152,7 +150,6 @@ dependencies {
     implementation(projects.core.map)
     implementation(projects.core.skills)
     implementation(projects.core.extensions)
-    implementation(projects.core.cloud)
     implementation(projects.core.flightlog)
     implementation(projects.core.demo)
     implementation(projects.radio.rx)

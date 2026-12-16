@@ -21,7 +21,7 @@ class NodeClients @Inject constructor(private val factory: AgentClientFactory) {
 
 /** What a node page shows when it cannot read the agent. */
 sealed interface PageProblem {
-    /** The node has no agent link this app can use (not paired, cloud only, offline). */
+    /** The node has no agent link this app can use (not paired, offline). */
     data object NoAgentLink : PageProblem
     data object Unauthorized : PageProblem
     data class PinRequired(val message: String?) : PageProblem
@@ -41,7 +41,7 @@ sealed interface PageProblem {
 }
 
 /**
- * The write had no agent link to go out on (not paired here, cloud only, offline). A network
+ * The write had no agent link to go out on (not paired here, offline). A network
  * error, not a refusal: the chip reads as "no agent link", never as a rejected key.
  */
 val NO_AGENT_LINK: AgentError = AgentError.Network(java.io.IOException("no agent link"))

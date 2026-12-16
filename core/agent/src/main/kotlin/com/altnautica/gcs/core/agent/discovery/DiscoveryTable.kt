@@ -10,8 +10,6 @@ data class DiscoveredAgent(
     val paired: Boolean?,
     val profile: String?,
     val role: String?,
-    /** Pairing code, advertised only while the node is unpaired. */
-    val code: String?,
     val host: String,
     val port: Int,
     val lastSeenMs: Long,
@@ -24,7 +22,7 @@ data class DiscoveredAgent(
         get() = "http://$hostPort/"
 }
 
-/** Parses the agent's TXT record (`device_id, version, board, name, paired, profile, role?, code?`). */
+/** Parses the agent's TXT record (`device_id, version, board, name, paired, profile, role?`). */
 object AgentTxt {
 
     fun parse(attributes: Map<String, ByteArray?>): Map<String, String> =
@@ -41,20 +39,10 @@ object AgentTxt {
         paired = txt["paired"]?.lowercase()?.let { it == "true" || it == "1" },
         profile = txt["profile"],
         role = txt["role"],
-        code = txt["code"]?.uppercase()?.takeIf(PairingCode::isValid),
         host = host,
         port = port,
         lastSeenMs = nowMs,
     )
-}
-
-/** Pairing code rules: the agent's alphabet excludes I, O, 0 and 1. */
-object PairingCode {
-    private val VALID = Regex("^[A-HJ-NP-Z2-9]{4,12}$")
-
-    fun normalize(input: String): String = input.trim().uppercase().replace("-", "").replace(" ", "")
-
-    fun isValid(code: String): Boolean = VALID.matches(code)
 }
 
 /**

@@ -316,10 +316,6 @@ class ExtensionHandlersFactory @Inject constructor(
             if (recordingOwners[node] != pluginId) fail("not recording") else fail(UNSUPPORTED)
         }
 
-        for (m in listOf("cloud.read", "records.list", "records.get", "records.put", "records.remove")) {
-            h[m] = { throw BridgeException(UNSUPPORTED, "$m is not available on this platform") }
-        }
-
         return MountHandlers(h) {
             telemetrySubs.values.forEach { it() }
             telemetrySubs.clear()
@@ -400,16 +396,6 @@ class ExtensionHandlersFactory @Inject constructor(
             CommandResult.Accepted -> buildJsonObject {
                 put("ok", true)
                 put("result", result.toString())
-            }
-            // Cloud-queue reach: the command is waiting for the vehicle, not refused.
-            is CommandResult.Queued -> {
-                notifier.post(pluginId, "approved \"$command\" for ${node.value} is queued", NoticeLevel.Info)
-                buildJsonObject {
-                    put("ok", true)
-                    put("queued", true)
-                    put("receipt", result.receiptId)
-                    put("result", result.toString())
-                }
             }
             else -> {
                 notifier.post(pluginId, "approved \"$command\" for ${node.value} was not sent ($result)", NoticeLevel.Error)

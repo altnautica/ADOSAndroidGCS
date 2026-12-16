@@ -30,11 +30,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -108,6 +110,23 @@ fun AgentTab(nodeId: String, modifier: Modifier = Modifier, initialSection: Stri
         }
     }
     SectionPolling(section, vm::openSection, vm::closeSection)
+    val uriHandler = LocalUriHandler.current
+    LaunchedEffect(state.tailscaleLoginUrl) {
+        state.tailscaleLoginUrl?.let { url ->
+            vm.consumeTailscaleLoginUrl()
+            uriHandler.openUri(url)
+        }
+    }
+    val remoteActions = remember(vm) {
+        RemoteAccessActions(
+            install = vm::tailscaleInstall,
+            connect = vm::tailscaleConnect,
+            setHttps = vm::tailscaleHttps,
+            logout = vm::tailscaleLogout,
+            useAddress = vm::useTailnetAddress,
+            refresh = { vm.refreshLive(SectionLive.RemoteAccess) },
+        )
+    }
     val closeSection: (() -> Unit)? = if (landscape) null else ({ sectionId = null })
 
     Column(modifier.fillMaxSize()) {
@@ -154,6 +173,7 @@ fun AgentTab(nodeId: String, modifier: Modifier = Modifier, initialSection: Stri
                             onWrite = vm::write,
                             onRestart = vm::restartService,
                             onRefreshLive = vm::refreshLive,
+                            remoteActions = remoteActions,
                             onRetry = vm::reload,
                             onOpenTree = { treeOpen = true },
                             onOpenPage = { pageKey = it.key },
@@ -220,6 +240,7 @@ private fun SectionScreen(
     onWrite: (String, String) -> Unit,
     onRestart: (String) -> Unit,
     onRefreshLive: (SectionLive) -> Unit,
+    remoteActions: RemoteAccessActions,
     onRetry: () -> Unit,
     onOpenTree: () -> Unit,
     onOpenPage: (SlotMount) -> Unit,
@@ -235,7 +256,12 @@ private fun SectionScreen(
             section.live.filter { it != SectionLive.None }.forEach { kind ->
                 item(key = "live-$kind") {
                     Box(Modifier.padding(horizontal = AdosSpacing.S4)) {
-                        LiveBlock(kind, state.live[kind] ?: LiveState.Loading, busy, onRestart) { onRefreshLive(kind) }
+                        val live = state.live[kind] ?: LiveState.Loading
+                        if (kind == SectionLive.RemoteAccess) {
+                            RemoteAccessCard(live, busy, state.viaTailnet, state.tailnetUrl, remoteActions)
+                        } else {
+                            LiveBlock(kind, live, busy, onRestart) { onRefreshLive(kind) }
+                        }
                     }
                 }
             }
@@ -343,6 +369,7 @@ private fun LiveBlock(kind: SectionLive, state: LiveState, busy: Boolean, onRest
             SectionLive.WfbLink -> R.string.agent_live_wfb
             SectionLive.CameraRoster -> R.string.agent_live_cameras
             SectionLive.Services -> R.string.agent_live_services
+            SectionLive.RemoteAccess -> R.string.agent_live_remote_access
             SectionLive.None -> R.string.agent_settings
         },
     )
@@ -359,7 +386,7 @@ private fun LiveBlock(kind: SectionLive, state: LiveState, busy: Boolean, onRest
                 SectionLive.WfbLink -> WfbReadout(o)
                 SectionLive.CameraRoster -> CameraReadout(o)
                 SectionLive.Services -> ServicesReadout(o, busy, onRestart)
-                SectionLive.None -> Unit
+                SectionLive.RemoteAccess, SectionLive.None -> Unit
             }
         }
     }

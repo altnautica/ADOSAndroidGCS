@@ -16,10 +16,6 @@
     <string name="connect_ready_to_pair">Ready to pair</string>
     <string name="connect_other_ways">Other ways to connect</string>
 
-    <string name="connect_code">Enter pairing code</string>
-    <string name="connect_code_summary">The code shown on the node\'s screen or dashboard</string>
-    <string name="connect_code_help">Enter the pairing code the node shows. The phone and the node must be on the same network.</string>
-    <string name="connect_code_field">Pairing code</string>
     <string name="connect_pair">Pair</string>
 
     <string name="connect_manual_host">Manual host</string>
@@ -61,8 +57,9 @@
     <string name="connect_wifi_denied">Permission denied. Allow it in system settings to join from the app.</string>
     <string name="connect_open_settings">Open settings</string>
 
-    <string name="connect_cloud">Cloud sign-in</string>
-    <string name="connect_cloud_summary">Reach your drones over the internet with your account</string>
+    <string name="connect_remote">Remote (Tailscale)</string>
+    <string name="connect_remote_summary">A node on your tailnet, reached from anywhere</string>
+    <string name="connect_remote_help">Put this phone and the node on your Tailscale network, turn on HTTPS publishing on the node (its screen, dashboard, or `ados remote tailscale https on`), then enter its address, such as https://name.your-tailnet.ts.net.</string>
 
     <string name="connect_phone_radio">Phone radio</string>
     <string name="connect_phone_radio_summary">Receive video and telemetry, and transmit as the ground station, with a radio adapter plugged into this phone</string>
@@ -71,7 +68,6 @@
     <string name="connect_demo_summary">A simulated drone to try the app</string>
     <string name="connect_demo_on">Demo drone is on</string>
 
-    <string name="connect_error_code_not_found">No node on this network shows that code. Try the manual host.</string>
     <string name="connect_error_already_paired">This node is already paired. Enter its API key.</string>
     <string name="connect_error_unauthorized">The node rejected the key.</string>
     <string name="connect_error_unreachable">The node did not answer. Check the address and network.</string>
@@ -82,11 +78,7 @@
     <string name="connect_input_required">Required</string>
     <string name="connect_input_port">Port must be 1 to 65535</string>
     <string name="connect_input_host">Not a valid host</string>
-    <string name="connect_input_code">Codes use letters and digits, without I, O, 0 or 1</string>
     <string name="connect_input_key">Too short</string>
-    <string name="connect_link_host">From a pairing link. Node address: %1$s. Check it, then tap Pair.</string>
-    <string name="connect_link_no_host">From a pairing link. Check the code, then tap Pair.</string>
-    <string name="connect_busy_searching">Looking for the node…</string>
     <string name="connect_busy_pairing">Pairing…</string>
     <string name="connect_busy_connecting">Connecting…</string>
     <string name="connect_wifi_joining">Joining the ground station network…</string>

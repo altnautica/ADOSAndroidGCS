@@ -70,26 +70,25 @@ class ExtensionSkillTest {
     }
 
     @Test
-    fun cloudOnlyReachDisablesWithReason() {
-        val st = skill(ExtensionReach.CloudOnly).state(ctx)
+    fun unreachableReachDisablesWithReason() {
+        val st = skill(ExtensionReach.Unreachable).state(ctx)
         assertFalse(st.enabled)
-        assertEquals(ExtensionReach.REASON_LAN_OR_GROUND_REQUIRED, st.reasonKey)
-        assertEquals(ExtensionReach.REASON_NO_AGENT, skill(ExtensionReach.Unreachable).state(ctx).reasonKey)
-        assertEquals(ExtensionReach.CloudOnly, ExtensionReach.classify(listOf(Reach.CloudLive, Reach.DirectFc)))
+        assertEquals(ExtensionReach.REASON_NO_AGENT, st.reasonKey)
+        assertEquals(ExtensionReach.Unreachable, ExtensionReach.classify(listOf(Reach.PhoneRadio, Reach.DirectFc)))
         assertEquals(
             ExtensionReach.ViaGround(DeviceId("gs")),
-            ExtensionReach.classify(listOf(Reach.CloudLive, Reach.ViaGround(DeviceId("gs")))),
+            ExtensionReach.classify(listOf(Reach.PhoneRadio, Reach.ViaGround(DeviceId("gs")))),
         )
     }
 
     @Test
-    fun cloudOnlyActivationIsDenied() = runTest {
+    fun unreachableActivationIsDenied() = runTest {
         val s = ExtensionSkill(
-            NODE, followMe.pluginId, contribution, ExtensionReach.CloudOnly, ReportedState.Idle,
-            writer = { _, _ -> WriteOutcome.NoPath(ExtensionReach.REASON_LAN_OR_GROUND_REQUIRED) },
+            NODE, followMe.pluginId, contribution, ExtensionReach.Unreachable, ReportedState.Idle,
+            writer = { _, _ -> WriteOutcome.NoPath(ExtensionReach.REASON_NO_AGENT) },
             nowMs = { 0L },
         )
-        assertEquals(CommandResult.Denied(ExtensionReach.REASON_LAN_OR_GROUND_REQUIRED), s.activate(ctx, emptyMap()))
+        assertEquals(CommandResult.Denied(ExtensionReach.REASON_NO_AGENT), s.activate(ctx, emptyMap()))
     }
 
     @Test

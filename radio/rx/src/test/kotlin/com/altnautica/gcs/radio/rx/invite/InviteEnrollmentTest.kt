@@ -12,6 +12,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -108,7 +109,7 @@ class InviteEnrollmentTest {
         val prefs = MemoryPreferences()
         val cipher = FlakyCipher()
         val vault = CredentialVault(prefs, cipher, scope)
-        vault.putCloudRefreshToken("other-secret")
+        vault.putPhoneGround(byteArrayOf(7, 7, 7))
         val store = InviteStore(vault)
         val enrollment = InviteEnrollment(FakeGround(bundleJson.toByteArray(), 0), JdkInviteCrypto, store)
 
@@ -122,7 +123,7 @@ class InviteEnrollmentTest {
         assertEquals(EnrollmentState.Approved(notSaved.invite), enrollment.save(notSaved.invite))
         assertEquals(notSaved.invite, store.invite.value)
         assertEquals(notSaved.invite, InviteStore(CredentialVault(prefs, FlakyCipher(), scope)).load())
-        assertEquals("other-secret", vault.cloudRefreshToken())
+        assertArrayEquals(byteArrayOf(7, 7, 7), vault.phoneGround())
     }
 
     @Test

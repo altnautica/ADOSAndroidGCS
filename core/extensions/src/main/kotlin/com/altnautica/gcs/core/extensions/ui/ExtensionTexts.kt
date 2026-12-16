@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.altnautica.gcs.core.extensions.R
 import com.altnautica.gcs.core.extensions.data.ExtensionFailure
-import com.altnautica.gcs.core.extensions.data.ExtensionReach
 import com.altnautica.gcs.core.extensions.data.WriteOutcome
 
 @Composable
@@ -17,12 +16,7 @@ internal fun failureText(failure: ExtensionFailure): String = when (failure) {
 }
 
 @Composable
-internal fun noPathText(reason: String): String =
-    if (reason == ExtensionReach.REASON_LAN_OR_GROUND_REQUIRED) {
-        stringResource(R.string.extensions_cloud_only)
-    } else {
-        stringResource(R.string.extensions_no_agent)
-    }
+internal fun noPathText(): String = stringResource(R.string.extensions_no_agent)
 
 /** Words for the agent's install job stage; null for a stage this app does not know. */
 internal fun installStageRes(stage: String): Int? = when (stage) {
@@ -41,7 +35,7 @@ internal fun noticeText(notice: ExtensionNotice): String = when (notice) {
     is ExtensionNotice.Installed -> stringResource(R.string.extensions_installed, notice.name)
     is ExtensionNotice.Uninstalled -> stringResource(R.string.extensions_uninstalled, notice.name)
     is ExtensionNotice.Problem -> when (val o = notice.outcome) {
-        is WriteOutcome.NoPath -> noPathText(o.reasonKey)
+        is WriteOutcome.NoPath -> noPathText()
         is WriteOutcome.Failed -> failureText(o.failure)
         WriteOutcome.Done -> ""
     }

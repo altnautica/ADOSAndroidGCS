@@ -57,7 +57,6 @@ import com.altnautica.gcs.feature.settings.licences.LicencesRoute
 import com.altnautica.gcs.navigation.AircraftSetupKey
 import com.altnautica.gcs.feature.cockpit.preflight.BatteryFailsafeFix
 import com.altnautica.gcs.navigation.BackStackOps
-import com.altnautica.gcs.navigation.CloudKey
 import com.altnautica.gcs.navigation.CockpitKey
 import com.altnautica.gcs.navigation.ConnectKey
 import com.altnautica.gcs.navigation.ControllerKey
@@ -93,7 +92,7 @@ fun AppRoot(pairLinks: Flow<PairLink>, radioAttaches: Flow<Unit>, viewModel: App
     ImmersiveSystemBars(enabled = isLandscape())
     LaunchedEffect(pairLinks) {
         // An outside pair link goes through the leave guard, so it asks first over an armed cockpit.
-        pairLinks.collect { link -> leaveGuard.navigate { BackStackOps.push(backStack, ConnectKey(link.code, link.host)) } }
+        pairLinks.collect { link -> leaveGuard.navigate { BackStackOps.push(backStack, ConnectKey(link.host)) } }
     }
     LaunchedEffect(radioAttaches) {
         // A radio the operator chose this app for opens the phone receiver, through the same guard.
@@ -197,7 +196,6 @@ fun AppRoot(pairLinks: Flow<PairLink>, radioAttaches: Flow<Unit>, viewModel: App
                         onOpenController = { BackStackOps.push(backStack, ControllerKey) },
                         onOpenOfflineMaps = { BackStackOps.push(backStack, OfflineMapsKey) },
                         onOpenLicences = { BackStackOps.push(backStack, LicencesKey) },
-                        onOpenCloud = { BackStackOps.push(backStack, CloudKey) },
                         onOpenPhoneRadio = { BackStackOps.push(backStack, PhoneRadioKey) },
                         versionName = BuildConfig.VERSION_NAME,
                     )
@@ -241,10 +239,8 @@ fun AppRoot(pairLinks: Flow<PairLink>, radioAttaches: Flow<Unit>, viewModel: App
                 }
                 entry<ConnectKey> { key ->
                     ConnectRoute(
-                        deepLinkCode = key.code,
                         deepLinkHost = key.host,
                         onBack = { BackStackOps.pop(backStack) },
-                        onOpenCloud = { BackStackOps.push(backStack, CloudKey) },
                         onOpenPhoneRadio = { BackStackOps.push(backStack, PhoneRadioKey) },
                         onConnected = { id -> viewModel.connected(id) { BackStackOps.afterConnect(backStack) } },
                     )
@@ -259,7 +255,6 @@ fun AppRoot(pairLinks: Flow<PairLink>, radioAttaches: Flow<Unit>, viewModel: App
                 entry<ControllerKey> { ControllerRoute(onBack = { BackStackOps.pop(backStack) }) }
                 entry<OfflineMapsKey> { OfflineMapsScreen(onBack = { BackStackOps.pop(backStack) }) }
                 entry<LicencesKey> { LicencesRoute(onBack = { BackStackOps.pop(backStack) }) }
-                entry<CloudKey> { CloudRoute(onBack = { BackStackOps.pop(backStack) }) }
                 entry<PhoneRadioKey> { PhoneRadioShellRoute(onBack = { BackStackOps.pop(backStack) }) }
             },
         )

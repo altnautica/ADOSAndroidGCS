@@ -42,8 +42,6 @@ same revision.
 | Kotlin standard library, kotlinx.coroutines, kotlinx.serialization | Apache-2.0 | https://github.com/JetBrains/kotlin |
 | AndroidX (Compose, Material 3, Navigation 3, Lifecycle, Room, DataStore, WebKit, Hilt integration) | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | Dagger / Hilt | Apache-2.0 | https://github.com/google/dagger |
-| HiveMQ MQTT Client | Apache-2.0 | https://github.com/hivemq/hivemq-mqtt-client |
-| Convex Android client (`dev.convex:android-convexmobile`) | Apache-2.0 | https://github.com/get-convex/convex-mobile |
 
 ## Phone radio native components
 

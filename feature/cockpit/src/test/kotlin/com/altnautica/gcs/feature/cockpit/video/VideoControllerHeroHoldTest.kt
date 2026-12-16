@@ -106,8 +106,8 @@ class VideoControllerHeroHoldTest {
     fun `stream failures, restarts and failover while the view shows keep the one lease`() = runTest {
         val agent = RecordingAgent()
         val state = MutableStateFlow<VideoState>(VideoState.Connecting)
-        // A cloud fallback too, so a failed WHEP session fails over off the drone's own stream.
-        val ctl = controller(listOf(droneWhep, VideoSource.CloudRelay(DeviceId("drone-1"))), state, agent)
+        // A phone-radio fallback too, so a failed WHEP session fails over off the drone's own stream.
+        val ctl = controller(listOf(droneWhep, VideoSource.PhoneRadio(DeviceId("drone-1"))), state, agent)
         ctl.setFlightViewShown(true)
         runCurrent()
         // The hero switch respawns the encoder: the stream drops, the session restarts, and so on.
@@ -133,10 +133,10 @@ class VideoControllerHeroHoldTest {
     }
 
     @Test
-    fun `a cloud stream takes no hold`() = runTest {
+    fun `a phone-radio stream takes no hold`() = runTest {
         val agent = RecordingAgent()
         val state = MutableStateFlow<VideoState>(VideoState.Live(80))
-        controller(listOf(VideoSource.CloudRelay(DeviceId("drone-1"))), state, agent).setFlightViewShown(true)
+        controller(listOf(VideoSource.PhoneRadio(DeviceId("drone-1"))), state, agent).setFlightViewShown(true)
         advanceTimeBy(60_000)
         assertEquals(emptyList<String>(), agent.calls)
     }

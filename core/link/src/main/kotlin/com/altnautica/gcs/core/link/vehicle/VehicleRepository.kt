@@ -6,8 +6,6 @@ import com.altnautica.gcs.core.data.vault.CredentialVault
 import com.altnautica.gcs.core.link.di.LinkScope
 import com.altnautica.gcs.core.link.mavlink.ElapsedClock
 import com.altnautica.gcs.core.link.param.ParamCache
-import com.altnautica.gcs.core.link.queue.QueuedCommandSink
-import com.altnautica.gcs.core.link.queue.QueuedVehicle
 import com.altnautica.gcs.core.link.services.VehicleServices
 import com.altnautica.gcs.core.link.services.VehicleServicesProvider
 import com.altnautica.gcs.core.mavlink.MavlinkSigning
@@ -73,7 +71,6 @@ class VehicleRepository @Inject constructor(
     private val nodeSources: Set<@JvmSuppressWildcards NodeSource>,
     private val providers: Set<@JvmSuppressWildcards TransportProvider>,
     private val snapshots: TelemetrySnapshotSource,
-    private val queueSinks: Set<@JvmSuppressWildcards QueuedCommandSink>,
     private val vault: CredentialVault,
     private val activity: LinkActivity,
     private val replays: ReplayVehicles,
@@ -137,7 +134,7 @@ class VehicleRepository @Inject constructor(
         }.distinctUntilChanged()
     }
 
-    private enum class Kind { Mavlink, Snapshot, Queue }
+    private enum class Kind { Mavlink, Snapshot }
 
     private fun session(id: DeviceId): Flow<Vehicle?> = channelFlow {
         connect(id)
@@ -147,12 +144,6 @@ class VehicleRepository @Inject constructor(
             .collectLatestCompat { kind ->
                 when (kind) {
                     null -> send(null)
-                    Kind.Queue -> {
-                        val n = nodes.value ?: return@collectLatestCompat
-                        val (reach, sink) = queueRouteOf(n) ?: return@collectLatestCompat
-                        send(QueuedVehicle(id, reach, sink))
-                        awaitCancellation()
-                    }
                     Kind.Snapshot -> {
                         val n = nodes.value ?: return@collectLatestCompat
                         val reach = n.reaches.firstOrNull { it == Reach.Lan || it is Reach.ViaGround } ?: n.reaches.firstOrNull()
@@ -187,23 +178,11 @@ class VehicleRepository @Inject constructor(
 
     /**
      * MSP flight controllers use the agent snapshot; nodes with a reach some
-     * transport supports get a MAVLink link; nodes whose only usable reach is a
-     * command queue get a [QueuedVehicle].
+     * transport supports get a MAVLink link.
      */
     private fun kindOf(n: NodeSummary): Kind = when {
         n.fcVariant == FcVariant.Msp -> Kind.Snapshot
-        candidatesOf(n).isNotEmpty() -> Kind.Mavlink
-        queueRouteOf(n) != null -> Kind.Queue
         else -> Kind.Mavlink
-    }
-
-    private fun queueRouteOf(n: NodeSummary): Pair<Reach, QueuedCommandSink>? {
-        for (reach in n.reaches) {
-            if (reach is Reach.Blocked) continue
-            val sink = queueSinks.firstOrNull { it.supports(reach) } ?: continue
-            return reach to sink
-        }
-        return null
     }
 
     private sealed interface Outcome {
@@ -349,9 +328,7 @@ class VehicleRepository @Inject constructor(
             Reach.Lan -> 1
             is Reach.ViaGround -> 2
             Reach.PhoneRadio -> 3
-            Reach.CloudLive -> 4
-            Reach.CloudQueue -> 5
-            is Reach.Blocked -> 6
+            is Reach.Blocked -> 4
         }
 
         /** Unions the reaches of every summary of one node; the first summary supplies the rest. */
@@ -366,6 +343,7 @@ class VehicleRepository @Inject constructor(
                 agentVersion = summaries.firstNotNullOfOrNull { it.agentVersion },
                 carriedDroneId = summaries.firstNotNullOfOrNull { it.carriedDroneId },
                 lastSeenMs = summaries.mapNotNull { it.lastSeenMs }.maxOrNull(),
+                viaTailnet = summaries.any { it.viaTailnet },
             )
         }
     }

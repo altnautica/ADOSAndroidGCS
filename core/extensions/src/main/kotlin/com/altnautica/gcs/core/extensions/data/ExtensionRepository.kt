@@ -34,7 +34,7 @@ import javax.inject.Singleton
 sealed interface ExtensionsState {
     data object Loading : ExtensionsState
     data class Loaded(val extensions: List<ExtensionDetail>) : ExtensionsState
-    /** No agent path; [reasonKey] names why (cloud-only or none). */
+    /** No agent path; [reasonKey] names why (none). */
     data class NoAgentPath(val reasonKey: String) : ExtensionsState
     data class Failed(val failure: ExtensionFailure) : ExtensionsState
 }

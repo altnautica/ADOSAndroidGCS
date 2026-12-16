@@ -87,15 +87,13 @@ internal class CockpitNodeFlows(
     }.distinctUntilChanged().stateIn(scope, SharingStarted.WhileSubscribed(UI_STOP_MS), CockpitStatus.Connecting)
 
     companion object {
-        /** Commandable links first: direct, LAN, via ground, phone radio, cloud live, cloud queue. */
+        /** Commandable links first: direct, LAN, via ground, phone radio. */
         fun reachRank(r: Reach): Int = when (r) {
             Reach.DirectFc -> 0
             Reach.Lan -> 1
             is Reach.ViaGround -> 2
             Reach.PhoneRadio -> 3
-            Reach.CloudLive -> 4
-            Reach.CloudQueue -> 5
-            is Reach.Blocked -> 6
+            is Reach.Blocked -> 4
         }
     }
 }

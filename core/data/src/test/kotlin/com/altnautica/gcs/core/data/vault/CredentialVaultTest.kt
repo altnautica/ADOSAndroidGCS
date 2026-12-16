@@ -113,7 +113,6 @@ class CredentialVaultTest {
         first.putNode(drone)
         first.putWfbInvite(byteArrayOf(1, 2, 3, 4))
         first.putPhoneGround(byteArrayOf(9, 8, 7))
-        first.putCloudRefreshToken("refresh-1")
         first.putMavlinkSigningKey(drone.id, ByteArray(32) { it.toByte() })
         val id = first.installId()
         scopes.forEach { it.cancel() }
@@ -126,7 +125,6 @@ class CredentialVaultTest {
         second.putPhoneGround(null)
         assertNull(second.phoneGround())
         assertArrayEquals(byteArrayOf(1, 2, 3, 4), second.wfbInvite())
-        assertEquals("refresh-1", second.cloudRefreshToken())
         assertArrayEquals(ByteArray(32) { it.toByte() }, second.mavlinkSigningKey(drone.id))
         second.putMavlinkSigningKey(drone.id, null)
         assertNull(second.mavlinkSigningKey(drone.id))
@@ -154,10 +152,8 @@ class CredentialVaultTest {
         assertEquals(8080, v.node(drone.id)?.lastPort)
 
         val id = v.installId()
-        v.putCloudRefreshToken("r")
         v.wipe()
         assertNull(v.node(drone.id))
-        assertNull(v.cloudRefreshToken())
         assertEquals(id, v.installId())
 
         v.putNode(drone)
@@ -171,7 +167,7 @@ class CredentialVaultTest {
         val (first, _) = vault("e", key)
         first.putNode(drone)
         first.putNode(drone.copy(deviceId = "gs01", apiKey = "secret-key-2", name = "Ground"))
-        first.putCloudRefreshToken("refresh-1")
+        first.putWfbInvite(byteArrayOf(5, 6, 7))
         scopes.forEach { it.cancel() }
         scopes.clear()
 
@@ -190,7 +186,7 @@ class CredentialVaultTest {
         flaky.failing = false
         assertEquals("secret-key-1", v.apiKey(drone.id))
         assertEquals("secret-key-2", v.apiKey(DeviceId("gs01")))
-        assertEquals("refresh-1", v.cloudRefreshToken())
+        assertArrayEquals(byteArrayOf(5, 6, 7), v.wfbInvite())
     }
 
     @Test
@@ -198,7 +194,7 @@ class CredentialVaultTest {
         val key = newKey()
         val (first, _) = vault("g", key)
         first.putNode(drone)
-        first.putCloudRefreshToken("refresh-1")
+        first.putWfbInvite(byteArrayOf(5, 6, 7))
         scopes.forEach { it.cancel() }
         scopes.clear()
 
@@ -208,7 +204,7 @@ class CredentialVaultTest {
 
         assertTrue(v.unreadable.first { it })
         // A lenient read cannot tell "absent" from "unreadable"; the strict checks can.
-        assertNull(v.cloudRefreshToken())
+        assertNull(v.wfbInvite())
         assertTrue(runCatching { v.requireReadable() }.exceptionOrNull() is VaultUnreadableException)
         assertTrue(runCatching { v.requireWritable() }.exceptionOrNull() is VaultUnreadableException)
         assertTrue(v.nodes.value.isEmpty())
@@ -220,7 +216,7 @@ class CredentialVaultTest {
         assertEquals(listOf(drone), v.nodes.value)
         v.requireReadable()
         v.requireWritable()
-        assertEquals("refresh-1", v.cloudRefreshToken())
+        assertArrayEquals(byteArrayOf(5, 6, 7), v.wfbInvite())
     }
 
     @Test

@@ -1,11 +1,14 @@
 package com.altnautica.gcs.core.agent.mavlink
 
 import android.util.Log
+import com.altnautica.gcs.core.agent.AgentClientFactory
 import com.altnautica.gcs.core.agent.AgentEndpoints
+import com.altnautica.gcs.core.agent.http.AgentResult
 import com.altnautica.gcs.core.agent.http.AgentEndpoint
 import com.altnautica.gcs.core.agent.http.AgentHttp
 import com.altnautica.gcs.core.agent.net.LanNetworkWatcher
 import com.altnautica.gcs.core.agent.net.awaitWake
+import com.altnautica.gcs.core.agent.ws.AgentSockets
 import com.altnautica.gcs.core.model.MavlinkByteTransport
 import com.altnautica.gcs.core.model.NodeSummary
 import com.altnautica.gcs.core.model.Reach
@@ -37,7 +40,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Raw MAVLink over the agent's WebSocket proxy (`ws://<host>:8765/`, binary
+ * Raw MAVLink over the agent's WebSocket proxy (`ws://<host>:8765/`, or
+ * `wss://<host>/api/mavlink/ws` on an HTTPS base with a minted ticket; binary
  * frames, `X-ADOS-Key` on the handshake). Re-dials with 1 → 3 s backoff until
  * [close]; a refused key ends in [TransportState.Failed]. A network change
  * ([kicks]) drops the current socket and ends any backoff, so a socket left on a
@@ -56,6 +60,11 @@ class AgentMavlinkTransport(
     dispatcherScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     /** One emission per phone network change. */
     private val kicks: Flow<Unit> = emptyFlow(),
+    /**
+     * Mints a one-shot MAVLink WebSocket ticket for an HTTPS endpoint, whose
+     * `/api/mavlink/ws` route treats every caller as remote; null when none could be had.
+     */
+    private val ticket: suspend (AgentEndpoint) -> String? = { null },
 ) : MavlinkByteTransport {
 
     private val scope = dispatcherScope
@@ -95,9 +104,18 @@ class AgentMavlinkTransport(
                 _state.value = TransportState.Failed("node is not paired or has no known address")
                 return
             }
+            val needsTicket = wsUrlOverride == null && endpoint.baseUrl.isHttps
+            val minted = if (needsTicket) ticket(endpoint) else null
+            if (needsTicket && minted == null) {
+                Log.w(TAG, "ws_no_ticket node=$nodeId in_ms=$backoff")
+                val kicked = kicks.awaitWake(backoff)
+                backoff = if (kicked) MIN_BACKOFF_MS else (backoff * 2).coerceAtMost(MAX_BACKOFF_MS)
+                continue
+            }
             val ended = CompletableDeferred<DialEnd>()
             val request = Request.Builder().url(wsUrlOverride ?: wsUrl(endpoint)).apply {
                 endpoint.apiKey?.let { header(AgentHttp.KEY_HEADER, it) }
+                minted?.let { header("Sec-WebSocket-Protocol", "${AgentSockets.TICKET_PROTOCOL}, $it") }
             }.build()
             val ws = client.newWebSocket(
                 request,
@@ -174,13 +192,21 @@ class AgentMavlinkTransport(
         private const val INCOMING_BUFFER = 512
         private const val TAG = "AdosLink"
 
-        /** `ws://<host>:8765/` for the agent behind [endpoint] (the control port is not reused). */
+        /**
+         * The MAVLink WebSocket for the agent behind [endpoint]: `ws://<host>:8765/` on a plain
+         * base, or `wss://<host>[:port]/api/mavlink/ws` on an HTTPS base (one origin, e.g. a
+         * tailnet publish).
+         */
         fun wsUrl(endpoint: AgentEndpoint): String {
-            val scheme = if (endpoint.baseUrl.isHttps) "wss" else "ws"
-            val host = endpoint.baseUrl.host
-            val literal = if (host.contains(':')) "[$host]" else host
-            return "$scheme://$literal:${AgentEndpoint.MAVLINK_WS_PORT}/"
+            val base = endpoint.baseUrl
+            val literal = if (base.host.contains(':')) "[${base.host}]" else base.host
+            if (!base.isHttps) return "ws://$literal:${AgentEndpoint.MAVLINK_WS_PORT}/"
+            val port = if (base.port == HTTPS_PORT) "" else ":${base.port}"
+            return "wss://$literal$port$MAVLINK_WS_PATH"
         }
+
+        private const val HTTPS_PORT = 443
+        const val MAVLINK_WS_PATH = "/api/mavlink/ws"
     }
 }
 
@@ -194,6 +220,7 @@ class AgentMavlinkTransportProvider @Inject constructor(
     private val endpoints: AgentEndpoints,
     private val http: AgentHttp,
     private val watcher: LanNetworkWatcher,
+    private val clients: AgentClientFactory,
 ) : TransportProvider {
 
     override fun supports(node: NodeSummary, reach: Reach): Boolean = reach is Reach.Lan || reach is Reach.ViaGround
@@ -209,6 +236,14 @@ class AgentMavlinkTransportProvider @Inject constructor(
             nodeId = target.value,
             resolve = { endpoints.endpointFor(target) },
             kicks = watcher.kicks,
+            ticket = { endpoint ->
+                (clients.forEndpoint(endpoint).wsTicket(MAVLINK_TICKET_SCOPE) as? AgentResult.Ok)?.value?.ticket
+            },
         )
+    }
+
+    private companion object {
+        /** Ticket scope the agent's MAVLink router accepts on a remote WebSocket. */
+        const val MAVLINK_TICKET_SCOPE = "gs.mavlink_ws"
     }
 }

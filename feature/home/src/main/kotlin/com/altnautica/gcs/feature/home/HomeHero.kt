@@ -147,7 +147,7 @@ internal fun HeroInfo(card: FleetCard, fly: SurfaceCard?, modifier: Modifier = M
             verticalArrangement = Arrangement.spacedBy(AdosSpacing.S2),
         ) {
             Text(stringResource(profileLabel(node.profile)), style = MaterialTheme.typography.bodyMedium, color = colors.fgSecondary)
-            if (node.reaches.isEmpty()) ReachBadge(null) else node.reaches.forEach { ReachBadge(it) }
+            if (node.reaches.isEmpty()) ReachBadge(null) else node.reaches.forEach { ReachBadge(it, viaTailnet = node.viaTailnet) }
         }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(AdosSpacing.S2),

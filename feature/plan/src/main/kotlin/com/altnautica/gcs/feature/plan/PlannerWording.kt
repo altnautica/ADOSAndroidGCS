@@ -50,7 +50,6 @@ internal fun commandResultText(res: Resources, result: CommandResult): String = 
     CommandResult.Unsupported -> res.getString(R.string.plan_result_unsupported)
     CommandResult.Timeout -> res.getString(R.string.plan_result_timeout)
     is CommandResult.Denied -> res.getString(linkReasonRes(result.reason))
-    is CommandResult.Queued -> res.getString(R.string.plan_result_queued)
 }
 
 /** Operator words for a MAV_RESULT code of a refused command. */

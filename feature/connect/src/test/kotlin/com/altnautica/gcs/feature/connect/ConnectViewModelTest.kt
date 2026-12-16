@@ -6,6 +6,8 @@ import com.altnautica.gcs.core.agent.pairing.PairingFailure
 import com.altnautica.gcs.core.agent.pairing.PairingInfo
 import com.altnautica.gcs.core.agent.pairing.PairingOutcome
 import com.altnautica.gcs.core.agent.pairing.PairingService
+import com.altnautica.gcs.core.agent.pairing.SharedNode
+import com.altnautica.gcs.core.agent.pairing.SharedNodeInbox
 import com.altnautica.gcs.core.agent.wifi.GroundStationApStore
 import com.altnautica.gcs.core.agent.wifi.WifiConnectionManager
 import com.altnautica.gcs.core.data.vault.CredentialVault
@@ -34,7 +36,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -57,12 +58,14 @@ class ConnectViewModelTest {
     }
     private val agent = DiscoveredAgent(
         serviceName = "ados-drone", deviceId = "drone-1", name = "Drone", version = "1", board = null,
-        paired = false, profile = "drone", role = null, code = "ABCD2345", host = "192.168.1.50", port = 8080, lastSeenMs = 0,
+        paired = false, profile = "drone", role = null, host = "192.168.1.50", port = 8080, lastSeenMs = 0,
     )
 
     private val joinState = MutableStateFlow(com.altnautica.gcs.core.agent.wifi.WifiJoinState.Idle)
     private val wifiManager = mockk<WifiConnectionManager>(relaxed = true) { every { joinState } returns this@ConnectViewModelTest.joinState }
     private val apStoreMock = mockk<GroundStationApStore>(relaxed = true)
+
+    private val inbox = SharedNodeInbox()
 
     private fun vm(found: kotlinx.coroutines.flow.Flow<List<DiscoveredAgent>> = flowOf(listOf(agent))) = ConnectViewModel(
         discovery = mockk<LanDiscovery> { every { browse() } returns found },
@@ -74,6 +77,7 @@ class ConnectViewModelTest {
         wifi = wifiManager,
         apStore = apStoreMock,
         demo = demo,
+        sharedNodes = inbox,
     )
 
     private fun credential(id: String) = NodeCredential(deviceId = id, apiKey = "k".repeat(32))
@@ -85,43 +89,9 @@ class ConnectViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun codePairingClaimsTheAdvertisingNode() = runTest(dispatcher) {
-        every { pairing.resolveCode("ABCD-2345") } returns PairingOutcome.Success(agent)
-        coEvery { pairing.claim("192.168.1.50:8080", null) } returns PairingOutcome.Success(credential("drone-1"))
-        val vm = vm()
-        backgroundScope.launch { vm.state.collect {} }
-
-        vm.setCode("abcd-2345")
-        vm.submitCode()
-
-        assertEquals(DeviceId("drone-1"), vm.state.value.connected)
-        assertEquals(1, vm.state.value.discovered.size)
-    }
-
-    @Test
-    fun invalidCodeIsRejectedLocally() = runTest(dispatcher) {
-        val vm = vm()
-        backgroundScope.launch { vm.state.collect {} }
-        vm.setCode("IO01")
-        vm.submitCode()
-        assertEquals(InputError.InvalidCode, vm.state.value.codeError)
-        coVerify(exactly = 0) { pairing.claim(any(), any()) }
-    }
-
-    @Test
-    fun unknownCodeReportsNotFound() = runTest(dispatcher) {
-        every { pairing.resolveCode(any()) } returns PairingOutcome.Failure(PairingFailure.CodeNotFound)
-        val vm = vm()
-        backgroundScope.launch { vm.state.collect {} }
-        vm.setCode("ABCD2345")
-        vm.submitCode()
-        assertEquals(ConnectError.CodeNotFound, vm.state.value.error)
-    }
-
-    @Test
     fun manualHostClaimsAnUnpairedNode() = runTest(dispatcher) {
         coEvery { pairing.probe("192.168.1.50") } returns PairingOutcome.Success(PairingInfo(deviceId = "drone-1", paired = false))
-        coEvery { pairing.claim("192.168.1.50", null) } returns PairingOutcome.Success(credential("drone-1"))
+        coEvery { pairing.claim("192.168.1.50") } returns PairingOutcome.Success(credential("drone-1"))
         val vm = vm()
         backgroundScope.launch { vm.state.collect {} }
         vm.setHost("192.168.1.50")
@@ -132,7 +102,7 @@ class ConnectViewModelTest {
     @Test
     fun anUnreadableCredentialStoreIsReportedAndTheRetrySavesWithoutProbing() = runTest(dispatcher) {
         coEvery { pairing.probe("192.168.1.50") } returns PairingOutcome.Success(PairingInfo(deviceId = "drone-1", paired = false))
-        coEvery { pairing.claim("192.168.1.50", null) } returnsMany listOf(
+        coEvery { pairing.claim("192.168.1.50") } returnsMany listOf(
             PairingOutcome.Failure(PairingFailure.VaultUnavailable),
             PairingOutcome.Success(credential("drone-1")),
         )
@@ -150,7 +120,7 @@ class ConnectViewModelTest {
         vm.submitHost()
         assertEquals(DeviceId("drone-1"), vm.state.value.connected)
         coVerify(exactly = 1) { pairing.probe("192.168.1.50") }
-        coVerify(exactly = 2) { pairing.claim("192.168.1.50", null) }
+        coVerify(exactly = 2) { pairing.claim("192.168.1.50") }
     }
 
     @Test
@@ -165,7 +135,7 @@ class ConnectViewModelTest {
         vm.submitHost()
         assertEquals("Drone", vm.state.value.needsKeyFor)
         assertNull(vm.state.value.connected)
-        coVerify(exactly = 0) { pairing.claim(any(), any()) }
+        coVerify(exactly = 0) { pairing.claim(any()) }
 
         vm.setApiKey(key)
         vm.submitHost()
@@ -234,63 +204,27 @@ class ConnectViewModelTest {
     }
 
     @Test
-    fun deepLinkCodeStartsTheCodeFlow() = runTest(dispatcher) {
-        every { pairing.resolveCode(any()) } returns PairingOutcome.Failure(PairingFailure.CodeNotFound)
-        coEvery { pairing.claim("192.168.1.50", null) } returns PairingOutcome.Success(credential("drone-1"))
+    fun hostLinkFillsTheHostPageWithoutClaiming() = runTest(dispatcher) {
         val vm = vm()
         backgroundScope.launch { vm.state.collect {} }
-        // The code is not advertised here, so the deep link's host is claimed directly.
-        vm.applyDeepLink("ABCD2345", "192.168.1.50")
-        // The link only fills the page: nothing is claimed until the operator taps Pair.
+        vm.applyDeepLink("https://drone-1.example-tailnet.ts.net")
         runCurrent()
-        assertEquals(ConnectPage.Code, vm.state.value.page)
-        assertEquals("192.168.1.50", vm.state.value.host)
-        assertTrue(vm.state.value.fromLink)
-        assertNull(vm.state.value.connected)
-        coVerify(exactly = 0) { pairing.claim(any(), any()) }
-        vm.submitCode()
-        runCurrent()
-        assertEquals(DeviceId("drone-1"), vm.state.value.connected)
+        assertEquals(ConnectPage.ManualHost, vm.state.value.page)
+        assertEquals("https://drone-1.example-tailnet.ts.net", vm.state.value.host)
+        coVerify(exactly = 0) { pairing.claim(any()) }
     }
 
     @Test
-    fun deepLinkCodeWaitsForDiscoveryBeforeReportingNotFound() = runTest(dispatcher) {
-        val found = MutableStateFlow<List<DiscoveredAgent>>(emptyList())
-        every { pairing.resolveCode(any()) } answers {
-            if (found.value.isNotEmpty()) PairingOutcome.Success(agent) else PairingOutcome.Failure(PairingFailure.CodeNotFound)
-        }
-        coEvery { pairing.claim("192.168.1.50:8080", null) } returns PairingOutcome.Success(credential("drone-1"))
-        val vm = vm(found)
+    fun sharedNodeLinkSavesTheNodeOnce() = runTest(dispatcher) {
+        val shared = SharedNode(v = 1, deviceId = "drone-1", host = "http://192.168.1.50:8080", apiKey = "k".repeat(32))
+        coEvery { pairing.importShared(shared) } returns PairingOutcome.Success(credential("drone-1"))
+        inbox.offer(shared)
+        val vm = vm()
         backgroundScope.launch { vm.state.collect {} }
-
-        // Cold start: the link arrives before NSD has resolved the node.
-        vm.applyDeepLink("ABCD2345", null)
-        vm.submitCode()
-        advanceTimeBy(3_000)
-        assertTrue(vm.state.value.searching)
-        assertNull(vm.state.value.error)
-        assertNull(vm.state.value.connected)
-
-        found.value = listOf(agent)
+        vm.applyDeepLink(null)
         runCurrent()
         assertEquals(DeviceId("drone-1"), vm.state.value.connected)
-        assertNull(vm.state.value.error)
-    }
-
-    @Test
-    fun deepLinkCodeReportsNotFoundAfterTheDiscoveryWait() = runTest(dispatcher) {
-        every { pairing.resolveCode(any()) } returns PairingOutcome.Failure(PairingFailure.CodeNotFound)
-        val vm = vm(MutableStateFlow(emptyList()))
-        backgroundScope.launch { vm.state.collect {} }
-
-        vm.applyDeepLink("ABCD2345", null)
-        vm.submitCode()
-        advanceTimeBy(ConnectViewModel.DEEP_LINK_DISCOVERY_MS - 1)
-        assertNull(vm.state.value.error)
-        advanceTimeBy(2)
-        runCurrent()
-        assertEquals(ConnectError.CodeNotFound, vm.state.value.error)
-        coVerify(exactly = 0) { pairing.claim(any(), any()) }
+        assertNull(inbox.take())
     }
 
     @Test
@@ -320,8 +254,7 @@ class ConnectViewModelTest {
 
     @Test
     fun busyTextAndDiscoveredProfileHaveWords() {
-        assertEquals(R.string.connect_busy_searching, busyTextRes(ConnectUiState(busy = true, searching = true)))
-        assertEquals(R.string.connect_busy_pairing, busyTextRes(ConnectUiState(busy = true, page = ConnectPage.Code)))
+        assertEquals(R.string.connect_busy_pairing, busyTextRes(ConnectUiState(busy = true, page = ConnectPage.ManualHost)))
         assertEquals(R.string.connect_busy_connecting, busyTextRes(ConnectUiState(busy = true, page = ConnectPage.Network)))
         assertEquals(com.altnautica.gcs.core.designsystem.R.string.profile_ground_station, discoveredProfileRes("ground_station"))
         assertNull(discoveredProfileRes("toaster"))

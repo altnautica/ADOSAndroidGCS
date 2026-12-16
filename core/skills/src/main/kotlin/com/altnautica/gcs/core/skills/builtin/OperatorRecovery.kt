@@ -22,7 +22,7 @@ internal object OperatorRecovery {
 
     /** Records an operator return or landing for [id] when [result] shows the command went out. */
     fun noteIfSent(id: DeviceId?, result: CommandResult) {
-        if (id != null && (result == CommandResult.Accepted || result is CommandResult.Queued)) notes[id] = Note()
+        if (id != null && (result == CommandResult.Accepted)) notes[id] = Note()
     }
 
     /** Called on every heartbeat with the FC's mode and the session clock. */

@@ -118,7 +118,6 @@
     <string name="plan_result_cancelled">cancelled on the drone</string>
     <string name="plan_result_unsupported">not supported by this drone</string>
     <string name="plan_result_timeout">no answer from the drone</string>
-    <string name="plan_result_queued">queued, not confirmed</string>
 
     <!-- Item editor -->
     <string name="plan_item_title">Item %1$d</string>

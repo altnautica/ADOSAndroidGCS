@@ -14,10 +14,9 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Lan
-import androidx.compose.material.icons.outlined.Password
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.outlined.Router
 import androidx.compose.material.icons.outlined.Science
@@ -57,16 +56,14 @@ import com.altnautica.gcs.core.designsystem.tokens.AdosSpacing
 import com.altnautica.gcs.core.model.DeviceId
 
 /**
- * Add vehicle: LAN discovery, pairing code, manual host, USB flight controller,
- * UDP/TCP endpoint, ground-station Wi-Fi, cloud, phone radio, or the demo vehicle.
+ * Add vehicle: LAN discovery, manual host, USB flight controller,
+ * UDP/TCP endpoint, ground-station Wi-Fi, remote over Tailscale, phone radio, or the demo vehicle.
  * Landscape shows the methods beside the selected method; portrait keeps one page at a time.
  */
 @Composable
 fun ConnectRoute(
-    deepLinkCode: String?,
     deepLinkHost: String?,
     onBack: () -> Unit,
-    onOpenCloud: () -> Unit,
     onOpenPhoneRadio: () -> Unit,
     onConnected: (DeviceId) -> Unit,
     modifier: Modifier = Modifier,
@@ -74,10 +71,10 @@ fun ConnectRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var linkApplied by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(deepLinkCode, deepLinkHost) {
+    LaunchedEffect(deepLinkHost) {
         if (!linkApplied) {
             linkApplied = true
-            viewModel.applyDeepLink(deepLinkCode, deepLinkHost)
+            viewModel.applyDeepLink(deepLinkHost)
         }
     }
     LaunchedEffect(state.connected) {
@@ -86,14 +83,18 @@ fun ConnectRoute(
             onConnected(it)
         }
     }
-    ConnectScreen(state = state, vm = viewModel, onBack = onBack, onOpenCloud = onOpenCloud, onOpenPhoneRadio = onOpenPhoneRadio, modifier = modifier)
+    ConnectScreen(state = state, vm = viewModel, onBack = onBack, onOpenPhoneRadio = onOpenPhoneRadio, modifier = modifier)
 }
 
 @Composable
-private fun ConnectScreen(state: ConnectUiState, vm: ConnectViewModel, onBack: () -> Unit, onOpenCloud: () -> Unit, onOpenPhoneRadio: () -> Unit, modifier: Modifier) {
+private fun ConnectScreen(state: ConnectUiState, vm: ConnectViewModel, onBack: () -> Unit, onOpenPhoneRadio: () -> Unit, modifier: Modifier) {
     BackHandler(enabled = state.page != ConnectPage.Home) { vm.back() }
     val landscape = isLandscape()
-    val title = if (landscape || state.page == ConnectPage.Home) R.string.connect_title else pageTitle(state.page)
+    val title = when {
+        landscape || state.page == ConnectPage.Home -> R.string.connect_title
+        state.page == ConnectPage.ManualHost && state.remote -> R.string.connect_remote
+        else -> pageTitle(state.page)
+    }
     ConsoleScaffold(
         title = stringResource(title),
         onBack = { if (state.page == ConnectPage.Home) onBack() else vm.back() },
@@ -108,15 +109,14 @@ private fun ConnectScreen(state: ConnectUiState, vm: ConnectViewModel, onBack: (
             ConsoleTwoPane(
                 list = {
                     if (landscape) {
-                        MethodList(state, vm, onOpenCloud, onOpenPhoneRadio)
+                        MethodList(state, vm, onOpenPhoneRadio)
                     } else {
-                        PortraitHome(state, vm, onOpenCloud, onOpenPhoneRadio)
+                        PortraitHome(state, vm, onOpenPhoneRadio)
                     }
                 },
                 detail = {
                     when (state.page) {
                         ConnectPage.Home -> LazyColumn(contentPadding = PaddingValues(bottom = AdosSpacing.S8)) { discoveredItems(state, vm) }
-                        ConnectPage.Code -> CodePage(state, vm)
                         ConnectPage.ManualHost -> HostPage(state, vm)
                         ConnectPage.Usb -> UsbPage(state, vm)
                         ConnectPage.Network -> NetworkPage(state, vm)
@@ -131,7 +131,6 @@ private fun ConnectScreen(state: ConnectUiState, vm: ConnectViewModel, onBack: (
 
 private fun pageTitle(page: ConnectPage): Int = when (page) {
     ConnectPage.Home -> R.string.connect_title
-    ConnectPage.Code -> R.string.connect_code
     ConnectPage.ManualHost -> R.string.connect_manual_host
     ConnectPage.Usb -> R.string.connect_usb
     ConnectPage.Network -> R.string.connect_network
@@ -145,7 +144,6 @@ private fun ErrorBanner(error: ConnectError) {
 
 /** The operator's words for [error]; an agent's own server message is never shown raw. */
 internal fun connectErrorText(error: ConnectError): Int = when (error) {
-    ConnectError.CodeNotFound -> R.string.connect_error_code_not_found
     ConnectError.AlreadyPaired -> R.string.connect_error_already_paired
     ConnectError.Unauthorized -> R.string.connect_error_unauthorized
     ConnectError.Unreachable -> R.string.connect_error_unreachable
@@ -156,17 +154,17 @@ internal fun connectErrorText(error: ConnectError): Int = when (error) {
 
 /** Portrait start page: discovered nodes first, then every other method. */
 @Composable
-private fun PortraitHome(state: ConnectUiState, vm: ConnectViewModel, onOpenCloud: () -> Unit, onOpenPhoneRadio: () -> Unit) {
+private fun PortraitHome(state: ConnectUiState, vm: ConnectViewModel, onOpenPhoneRadio: () -> Unit) {
     LazyColumn(contentPadding = PaddingValues(bottom = AdosSpacing.S8)) {
         discoveredItems(state, vm)
         item { SectionHeader(stringResource(R.string.connect_other_ways)) }
-        methodItems(state, vm, onOpenCloud, onOpenPhoneRadio)
+        methodItems(state, vm, onOpenPhoneRadio)
     }
 }
 
 /** Landscape list pane: the methods, with Discovered and its live count on top. */
 @Composable
-private fun MethodList(state: ConnectUiState, vm: ConnectViewModel, onOpenCloud: () -> Unit, onOpenPhoneRadio: () -> Unit) {
+private fun MethodList(state: ConnectUiState, vm: ConnectViewModel, onOpenPhoneRadio: () -> Unit) {
     LazyColumn(contentPadding = PaddingValues(vertical = AdosSpacing.S2)) {
         item {
             OptionRow(
@@ -177,17 +175,16 @@ private fun MethodList(state: ConnectUiState, vm: ConnectViewModel, onOpenCloud:
                 onClick = vm::back,
             )
         }
-        methodItems(state, vm, onOpenCloud, onOpenPhoneRadio)
+        methodItems(state, vm, onOpenPhoneRadio)
     }
 }
 
-private fun LazyListScope.methodItems(state: ConnectUiState, vm: ConnectViewModel, onOpenCloud: () -> Unit, onOpenPhoneRadio: () -> Unit) {
-    item { MethodRow(Icons.Outlined.Password, R.string.connect_code, R.string.connect_code_summary, state.page == ConnectPage.Code) { vm.open(ConnectPage.Code) } }
-    item { MethodRow(Icons.Outlined.Dns, R.string.connect_manual_host, R.string.connect_manual_host_summary, state.page == ConnectPage.ManualHost) { vm.open(ConnectPage.ManualHost) } }
+private fun LazyListScope.methodItems(state: ConnectUiState, vm: ConnectViewModel, onOpenPhoneRadio: () -> Unit) {
+    item { MethodRow(Icons.Outlined.Dns, R.string.connect_manual_host, R.string.connect_manual_host_summary, state.page == ConnectPage.ManualHost && !state.remote) { vm.open(ConnectPage.ManualHost) } }
     item { MethodRow(Icons.Outlined.Usb, R.string.connect_usb, R.string.connect_usb_summary, state.page == ConnectPage.Usb) { vm.open(ConnectPage.Usb) } }
     item { MethodRow(Icons.Outlined.Lan, R.string.connect_network, R.string.connect_network_summary, state.page == ConnectPage.Network) { vm.open(ConnectPage.Network) } }
     item { MethodRow(Icons.Outlined.Wifi, R.string.connect_wifi, R.string.connect_wifi_summary, state.page == ConnectPage.WifiJoin) { vm.open(ConnectPage.WifiJoin) } }
-    item { MethodRow(Icons.Outlined.Cloud, R.string.connect_cloud, R.string.connect_cloud_summary, false, onOpenCloud) }
+    item { MethodRow(Icons.Outlined.Public, R.string.connect_remote, R.string.connect_remote_summary, state.page == ConnectPage.ManualHost && state.remote, vm::openRemote) }
     item { MethodRow(Icons.Outlined.SettingsInputAntenna, R.string.connect_phone_radio, R.string.connect_phone_radio_summary, false, onOpenPhoneRadio) }
     item {
         MethodRow(

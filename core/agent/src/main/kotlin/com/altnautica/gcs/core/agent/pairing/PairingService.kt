@@ -2,9 +2,6 @@ package com.altnautica.gcs.core.agent.pairing
 
 import com.altnautica.gcs.core.agent.AgentClient
 import com.altnautica.gcs.core.agent.AgentClientFactory
-import com.altnautica.gcs.core.agent.discovery.DiscoveredAgent
-import com.altnautica.gcs.core.agent.discovery.LanDiscovery
-import com.altnautica.gcs.core.agent.discovery.PairingCode
 import com.altnautica.gcs.core.agent.http.AgentError
 import com.altnautica.gcs.core.agent.http.AgentResult
 import com.altnautica.gcs.core.agent.http.flatMap
@@ -20,12 +17,6 @@ import javax.inject.Singleton
 sealed interface PairingFailure {
     /** The node is already claimed by another operator; it must be unpaired there first. */
     data object AlreadyPaired : PairingFailure
-
-    /** No discovered node advertises that code; fall back to a manual host. */
-    data object CodeNotFound : PairingFailure
-
-    /** The input is not a valid pairing code. */
-    data object InvalidCode : PairingFailure
 
     /** The host string cannot be turned into an address. */
     data object InvalidHost : PairingFailure
@@ -60,7 +51,6 @@ sealed interface PairingOutcome<out T> {
 @Singleton
 class PairingService @Inject constructor(
     private val clients: AgentClientFactory,
-    private val discovery: LanDiscovery,
     private val vault: CredentialVault,
 ) {
     /** Credentials an agent issued that the vault refused, by the host they were claimed on. */
@@ -82,18 +72,11 @@ class PairingService @Inject constructor(
         return client.pairingInfo().toOutcome()
     }
 
-    /** The discovered node advertising [code] (TXT `code`), for the code flow. */
-    fun resolveCode(code: String): PairingOutcome<DiscoveredAgent> {
-        val normalized = PairingCode.normalize(code)
-        if (!PairingCode.isValid(normalized)) return fail(PairingFailure.InvalidCode)
-        return discovery.findByCode(normalized)?.let { PairingOutcome.Success(it) } ?: fail(PairingFailure.CodeNotFound)
-    }
-
     /**
-     * Claim the node at [host]. [cloudUserId] is the signed-in cloud user; when
-     * absent the per-install id is presented so a later re-pair is recognised.
+     * Claim the node at [host], presenting the per-install id so a later re-pair
+     * is recognised.
      */
-    suspend fun claim(host: String, cloudUserId: String? = null): PairingOutcome<NodeCredential> {
+    suspend fun claim(host: String): PairingOutcome<NodeCredential> {
         unsavedClaims[host]?.let { pending ->
             // Claimed on an earlier attempt but not saved: only the save is retried.
             val saved = save(pending)
@@ -107,7 +90,7 @@ class PairingService @Inject constructor(
             // The claim cannot be repeated (a claimed agent answers 409), so a vault that
             // would refuse the key stops it here, before the agent hands one out.
             vault.requireWritable()
-            cloudUserId ?: vault.installId()
+            vault.installId()
         } catch (_: VaultUnreadableException) {
             return fail(PairingFailure.VaultUnavailable)
         }
@@ -149,6 +132,55 @@ class PairingService @Inject constructor(
         }
     }
 
+    /**
+     * Save a node shared from another ground control station. The LAN address is tried
+     * first, then the tailnet address: `GET /api/pairing/info` with the shared key must
+     * name the shared device, and an authenticated read proves the key.
+     */
+    suspend fun importShared(node: SharedNode): PairingOutcome<NodeCredential> {
+        val id = DeviceId(node.deviceId)
+        var lastError: PairingFailure = PairingFailure.InvalidHost
+        for (base in listOfNotNull(node.host?.takeIf { it.isNotBlank() }, node.tailnetUrl)) {
+            val client = clients.forHost(base, node.apiKey, id) ?: continue
+            when (val r = client.pairingInfo()) {
+                is AgentResult.Err -> lastError = PairingFailure.Agent(r.error)
+                is AgentResult.Ok -> {
+                    if (r.value.deviceId != null && r.value.deviceId != node.deviceId) return fail(PairingFailure.IncompleteAnswer)
+                    val check = client.status()
+                    if (check is AgentResult.Err) {
+                        lastError = PairingFailure.Agent(check.error)
+                        continue
+                    }
+                    val lan = node.host?.let { clients.forHost(it) }?.endpoint?.baseUrl?.takeUnless { it.isHttps }
+                    return save(
+                        NodeCredential(
+                            deviceId = node.deviceId,
+                            apiKey = node.apiKey,
+                            name = node.name ?: r.value.name,
+                            mdnsHost = r.value.mdnsHost,
+                            lastIp = lan?.host,
+                            lastPort = lan?.port,
+                            profile = r.value.profile,
+                            tailnetUrl = node.tailnetUrl?.trimEnd('/'),
+                        ),
+                    )
+                }
+            }
+        }
+        return fail(lastError)
+    }
+
+    /** The tailnet HTTPS base stored for [node], if any. */
+    suspend fun tailnetUrl(node: DeviceId): String? = vault.node(node)?.tailnetUrl
+
+    /** Reach [node] at [url] (its tailnet HTTPS publish) whenever it is not seen on this network. */
+    suspend fun useTailnetUrl(node: DeviceId, url: String): PairingOutcome<Unit> = try {
+        vault.setTailnetUrl(node, url.trimEnd('/'))
+        PairingOutcome.Success(Unit)
+    } catch (_: VaultUnreadableException) {
+        fail(PairingFailure.VaultUnavailable)
+    }
+
     /** Release the node on the agent, then drop the local key. */
     suspend fun unpair(node: DeviceId): PairingOutcome<Unit> {
         // Released on the agent already; only the local removal is left.
@@ -183,14 +215,16 @@ class PairingService @Inject constructor(
         profile: String?,
     ): NodeCredential {
         val base = client.endpoint.baseUrl
+        // An HTTPS base is the node's tailnet publish; a plain one is its LAN address.
         return NodeCredential(
             deviceId = deviceId,
             apiKey = apiKey,
             name = name,
             mdnsHost = mdnsHost,
-            lastIp = base.host,
-            lastPort = base.port,
+            lastIp = base.host.takeUnless { base.isHttps },
+            lastPort = base.port.takeUnless { base.isHttps },
             profile = profile,
+            tailnetUrl = if (base.isHttps) base.toString().trimEnd('/') else null,
         )
     }
 

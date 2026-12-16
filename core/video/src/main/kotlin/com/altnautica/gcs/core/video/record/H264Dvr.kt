@@ -17,7 +17,7 @@ import java.util.Locale
 
 /**
  * Local MP4 recording for paths where the phone itself receives H.264
- * (phone radio, cloud relay). Feed every access unit to [offer]; while
+ * (phone radio). Feed every access unit to [offer]; while
  * recording, the file starts at the next IDR once SPS/PPS are known.
  * Files land in [directory] (app-specific storage) and are listed by Logs.
  */

@@ -50,8 +50,6 @@
     <string name="settings_offline_maps_summary">Download map areas for use without a connection</string>
 
     <string name="settings_connections">Connections</string>
-    <string name="settings_cloud">Cloud account</string>
-    <string name="settings_cloud_summary">Sign in to reach your drones over the internet</string>
     <string name="settings_phone_radio">Phone radio</string>
     <string name="settings_phone_radio_summary">Radio adapter, receive keys and link statistics</string>
     <string name="settings_demo">Demo drone</string>

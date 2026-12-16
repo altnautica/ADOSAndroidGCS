@@ -14,8 +14,7 @@ import javax.inject.Inject
  *
  * Video prefers a different order from commands: the phone's own radio first
  * (lowest latency, no network), then the agent's WHEP endpoint (on the LAN, or
- * through the ground station that carries the drone), then the cloud
- * peer-to-peer path, then the cloud relay. A registered factory may claim a
+ * through the ground station that carries the drone). A registered factory may claim a
  * node outright through [VideoSourceFactory.candidates]. Otherwise pure: the
  * caller supplies agent base URLs, so a JVM test drives the whole decision.
  */
@@ -43,11 +42,6 @@ class VideoSourceSelector @Inject constructor(
         }
         reaches.filterIsInstance<Reach.ViaGround>().forEach { via ->
             agentBaseUrl(via.groundId)?.let { out += VideoSource.AgentWhep(via.groundId, it, streamId) }
-        }
-        val cloud = reaches.any { it is Reach.CloudLive || it is Reach.CloudQueue }
-        if (cloud) {
-            out += VideoSource.CloudP2p(node.id)
-            out += VideoSource.CloudRelay(node.id)
         }
         return out.distinct()
     }

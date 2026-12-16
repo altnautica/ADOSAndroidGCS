@@ -334,7 +334,7 @@ private fun Header(node: NodeSummary, vitals: NodeVitals) {
     ) {
         StatusChip(StatusLevel.Neutral, stringResource(profileLabel(node.profile)))
         LivenessChip(node.liveness)
-        node.reaches.forEach { ReachBadge(it) }
+        node.reaches.forEach { ReachBadge(it, viaTailnet = node.viaTailnet) }
         vitals.batteryPct?.let { StatusChip(StatusLevel.Neutral, stringResource(R.string.node_battery, it)) }
         vitals.modeName?.let { StatusChip(StatusLevel.Neutral, it) }
     }

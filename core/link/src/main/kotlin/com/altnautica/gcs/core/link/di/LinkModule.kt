@@ -4,7 +4,6 @@ import android.os.SystemClock
 import com.altnautica.gcs.core.link.direct.DirectFcTransportProvider
 import com.altnautica.gcs.core.link.direct.DirectLinkSource
 import com.altnautica.gcs.core.link.mavlink.ElapsedClock
-import com.altnautica.gcs.core.link.queue.QueuedCommandSink
 import com.altnautica.gcs.core.link.services.VehicleServicesProvider
 import com.altnautica.gcs.core.link.vehicle.VehicleRepository
 import com.altnautica.gcs.core.link.node.AgentSetupBackendSource
@@ -39,9 +38,6 @@ abstract class LinkModule {
 
     @Multibinds
     abstract fun transportProviders(): Set<TransportProvider>
-
-    @Multibinds
-    abstract fun queuedCommandSinks(): Set<QueuedCommandSink>
 
     @Binds
     @IntoSet

@@ -9,7 +9,6 @@
     <string name="cfg_result_unsupported">This flight controller does not support that command.</string>
     <string name="cfg_result_timeout">No reply from the flight controller.</string>
     <string name="cfg_result_denied">Not allowed: %1$s</string>
-    <string name="cfg_result_queued">Queued for delivery.</string>
     <string name="cfg_retry">Retry</string>
     <string name="cfg_cancel">Cancel</string>
     <string name="cfg_back">Back</string>

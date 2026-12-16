@@ -110,8 +110,8 @@ class EnvelopeDispatcherTest {
 
     @Test
     fun knownButUnhandledMethodReportsHandlerUnset() = runTest {
-        granted = setOf("cloud.read")
-        dispatcher.dispatch(request("cloud.read"))
+        granted = setOf("mission.write")
+        dispatcher.dispatch(request("mission.write"))
         assertEquals("handler_unset", errorCode())
     }
 }

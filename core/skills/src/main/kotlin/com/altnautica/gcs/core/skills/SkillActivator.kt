@@ -76,7 +76,7 @@ sealed interface ActivationOutcome {
 }
 
 /** True when the command was taken by the vehicle or queued for it. */
-fun CommandResult.succeeded(): Boolean = this == CommandResult.Accepted || this is CommandResult.Queued
+fun CommandResult.succeeded(): Boolean = this == CommandResult.Accepted
 
 /**
  * The single activation pipeline for touch, keyboard and gamepad. Gate order:

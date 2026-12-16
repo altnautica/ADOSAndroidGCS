@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.stateIn
 
 /**
  * Every node the app knows, from every link family (LAN agents, direct flight
- * controllers, cloud, phone radio), merged by [DeviceId] (see [NodeMerger]).
+ * controllers, phone radio), merged by [DeviceId] (see [NodeMerger]).
  *
  * [nodes] is null until each source has had a chance to emit, so screens can
  * tell "still looking" from "nothing found". Sources run only while observed.

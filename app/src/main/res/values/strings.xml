@@ -6,7 +6,6 @@
     <string name="nav_settings">Settings</string>
     <string name="nav_plan">Plan</string>
     <string name="nav_logs">Flight logs</string>
-    <string name="nav_cloud">Cloud</string>
     <string name="nav_back">Back</string>
 
     <!-- Runtime permissions -->

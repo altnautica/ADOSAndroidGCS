@@ -2,14 +2,13 @@ package com.altnautica.gcs.core.designsystem.component.node
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CellTower
-import androidx.compose.material.icons.outlined.Cloud
-import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.Flight
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Router
 import androidx.compose.material.icons.outlined.SettingsInputAntenna
 import androidx.compose.material.icons.outlined.Usb
@@ -28,44 +27,39 @@ import com.altnautica.gcs.core.model.NodeProfile
 import com.altnautica.gcs.core.model.Reach
 import com.altnautica.gcs.core.designsystem.R
 
-/** Reach badge: `DIRECT` / `LAN` / `VIA GROUND` / `CLOUD` / `PHONE RADIO`, or why the node is blocked. */
+/**
+ * Reach badge: `DIRECT` / `LAN` / `TAILNET` / `VIA GROUND` / `PHONE RADIO`, or why the node is
+ * blocked. [viaTailnet] marks an agent link carried over the operator's Tailscale network.
+ */
 @Composable
-fun ReachBadge(reach: Reach?, modifier: Modifier = Modifier) {
+fun ReachBadge(reach: Reach?, modifier: Modifier = Modifier, viaTailnet: Boolean = false) {
     val level = when (reach) {
         null, is Reach.Blocked -> StatusLevel.Neutral
-        Reach.CloudQueue -> StatusLevel.Warning
         else -> StatusLevel.Info
     }
-    StatusChip(level = level, label = stringResource(reachLabel(reach)), icon = reachIcon(reach), modifier = modifier)
+    StatusChip(level = level, label = stringResource(reachLabel(reach, viaTailnet)), icon = reachIcon(reach, viaTailnet), modifier = modifier)
 }
 
-fun reachLabel(reach: Reach?): Int = when (reach) {
+fun reachLabel(reach: Reach?, viaTailnet: Boolean = false): Int = when (reach) {
     null -> R.string.reach_none
     Reach.DirectFc -> R.string.reach_direct
-    Reach.Lan -> R.string.reach_lan
+    Reach.Lan -> if (viaTailnet) R.string.reach_tailnet else R.string.reach_lan
     is Reach.ViaGround -> R.string.reach_via_ground
-    Reach.CloudLive -> R.string.reach_cloud
-    Reach.CloudQueue -> R.string.reach_cloud_queue
     Reach.PhoneRadio -> R.string.reach_phone_radio
     is Reach.Blocked -> when (reach.reason) {
         BlockReason.NotPaired -> R.string.reach_blocked_not_paired
-        BlockReason.CloudDisabled -> R.string.reach_blocked_cloud_disabled
-        BlockReason.SignedOut -> R.string.reach_blocked_signed_out
         BlockReason.NoGrant -> R.string.reach_blocked_no_grant
-        BlockReason.GrantExpired -> R.string.reach_blocked_grant_expired
         BlockReason.Offline -> R.string.reach_blocked_offline
         BlockReason.ReceiveOnly -> R.string.reach_blocked_receive_only
         BlockReason.KeyRefused -> R.string.reach_blocked_key_refused
     }
 }
 
-private fun reachIcon(reach: Reach?): ImageVector = when (reach) {
+private fun reachIcon(reach: Reach?, viaTailnet: Boolean): ImageVector = when (reach) {
     null -> Icons.Outlined.LinkOff
     Reach.DirectFc -> Icons.Outlined.Usb
-    Reach.Lan -> Icons.Outlined.Wifi
+    Reach.Lan -> if (viaTailnet) Icons.Outlined.Public else Icons.Outlined.Wifi
     is Reach.ViaGround -> Icons.Outlined.CellTower
-    Reach.CloudLive -> Icons.Outlined.Cloud
-    Reach.CloudQueue -> Icons.Outlined.CloudQueue
     Reach.PhoneRadio -> Icons.Outlined.SettingsInputAntenna
     is Reach.Blocked -> Icons.Outlined.Lock
 }

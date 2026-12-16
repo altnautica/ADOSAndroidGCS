@@ -54,10 +54,10 @@ class NodeTabsTest {
     }
 
     @Test
-    fun cloudOnlyDroneHasNoAgentTabs() {
+    fun radioOnlyDroneHasNoAgentTabs() {
         assertEquals(
             listOf(NodeTab.Overview),
-            NodeTabs.tabsFor(node(NodeProfile.Drone, Reach.CloudLive)),
+            NodeTabs.tabsFor(node(NodeProfile.Drone, Reach.PhoneRadio)),
         )
     }
 
@@ -71,7 +71,7 @@ class NodeTabsTest {
 
     @Test
     fun visorWithoutAgentLinkKeepsOverviewOnly() {
-        assertEquals(listOf(NodeTab.Overview), NodeTabs.tabsFor(node(NodeProfile.Visor, Reach.CloudLive)))
+        assertEquals(listOf(NodeTab.Overview), NodeTabs.tabsFor(node(NodeProfile.Visor, Reach.PhoneRadio)))
     }
 
     @Test
@@ -95,7 +95,7 @@ class NodeTabsTest {
 
     @Test
     fun flightControllerSurfacesFollowProfileAndReach() {
-        assertEquals(true, NodeTabs.hasFlightController(node(NodeProfile.Drone, Reach.CloudLive)))
+        assertEquals(true, NodeTabs.hasFlightController(node(NodeProfile.Drone, Reach.PhoneRadio)))
         assertEquals(true, NodeTabs.hasFlightController(node(NodeProfile.Unknown, Reach.DirectFc)))
         assertEquals(false, NodeTabs.hasFlightController(node(NodeProfile.Unknown, Reach.Lan)))
         assertEquals(false, NodeTabs.hasFlightController(node(NodeProfile.GroundStation, Reach.Lan)))

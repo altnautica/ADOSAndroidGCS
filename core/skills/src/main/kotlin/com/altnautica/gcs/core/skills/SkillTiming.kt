@@ -57,7 +57,6 @@ object SkillReason {
     const val COMMAND_TIMEOUT = "commandTimeout"
     const val COMMAND_UNSUPPORTED = "commandUnsupported"
     const val COMMAND_DENIED = "commandDenied"
-    const val COMMAND_QUEUED = "commandQueued"
     const val COMMAND_FAILED = "commandFailed"
     const val STATE_ERROR = "stateError"
     const val FLY_HERE_TARGET = "flyHereTarget"

@@ -24,12 +24,6 @@ sealed interface Reach {
     /** Drone reached through the ground station that carries it. */
     data class ViaGround(val groundId: DeviceId) : Reach
 
-    /** Live cloud link (MQTT control grant covers the device). */
-    data object CloudLive : Reach
-
-    /** Cloud command queue only (no live grant). */
-    data object CloudQueue : Reach
-
     /** Receive-only link through a radio dongle attached to the phone. */
     data object PhoneRadio : Reach
 
@@ -38,7 +32,7 @@ sealed interface Reach {
 }
 
 /** Why a known node cannot be reached. [KeyRefused]: the node rejects the key this phone stored at pairing. */
-enum class BlockReason { NotPaired, CloudDisabled, SignedOut, NoGrant, GrantExpired, Offline, ReceiveOnly, KeyRefused }
+enum class BlockReason { NotPaired, NoGrant, Offline, ReceiveOnly, KeyRefused }
 
 data class NodeSummary(
     val id: DeviceId,
@@ -51,6 +45,8 @@ data class NodeSummary(
     val fcVariant: FcVariant,
     val carriedDroneId: DeviceId?,
     val lastSeenMs: Long?,
+    /** The agent link runs over the operator's Tailscale network rather than the local network. */
+    val viaTailnet: Boolean = false,
 )
 
 /** Producer of nodes for one link family; bound into a Hilt set. */

@@ -2,8 +2,6 @@ package com.altnautica.gcs.core.model
 
 sealed interface VideoSource {
     data class AgentWhep(val node: DeviceId, val baseUrl: String, val streamId: String?) : VideoSource
-    data class CloudP2p(val node: DeviceId) : VideoSource
-    data class CloudRelay(val node: DeviceId) : VideoSource
     data class PhoneRadio(val node: DeviceId) : VideoSource
 }
 

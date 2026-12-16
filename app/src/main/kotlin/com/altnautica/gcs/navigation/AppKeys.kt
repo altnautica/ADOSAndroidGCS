@@ -1,6 +1,7 @@
 package com.altnautica.gcs.navigation
 
 import androidx.navigation3.runtime.NavKey
+import com.altnautica.gcs.core.agent.pairing.SharedNode
 import kotlinx.serialization.Serializable
 
 /** The console Home; the root of the back stack, never popped. */
@@ -50,9 +51,9 @@ data class DataflashKey(val id: String) : NavKey
 @Serializable
 data object SettingsKey : NavKey
 
-/** Connect; [code]/[host] come from an `adosgcs://pair` deep link. */
+/** Connect; [host] (a LAN address or tailnet URL) comes from a pair link. */
 @Serializable
-data class ConnectKey(val code: String? = null, val host: String? = null) : NavKey
+data class ConnectKey(val host: String? = null) : NavKey
 
 /** The controller surface: status, button maps with bindings, and the live input test. */
 @Serializable
@@ -64,12 +65,8 @@ data object OfflineMapsKey : NavKey
 @Serializable
 data object LicencesKey : NavKey
 
-/** The pair deep link `adosgcs://pair?code=&host=`. */
-data class PairLink(val code: String?, val host: String?)
-
-/** Settings → Cloud: sign-in, claim by code, cloud nodes. */
-@Serializable
-data object CloudKey : NavKey
+/** A pair link: a host to add, or a node shared from another ground control station. */
+data class PairLink(val host: String?, val shared: SharedNode? = null)
 
 /** Settings / Connect → Phone radio: adapter, receive keys, link stats. */
 @Serializable

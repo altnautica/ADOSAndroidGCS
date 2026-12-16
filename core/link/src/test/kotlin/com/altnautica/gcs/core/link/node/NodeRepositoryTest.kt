@@ -47,14 +47,13 @@ class NodeRepositoryTest {
     fun reachesUnionInCommandableFirstOrder() {
         val merged = NodeMerger.merge(
             listOf(
-                listOf(node(drone, listOf(Reach.CloudQueue, Reach.CloudLive))),
                 listOf(node(drone, listOf(Reach.PhoneRadio))),
                 listOf(node(drone, listOf(Reach.ViaGround(ground), Reach.Lan))),
                 listOf(node(drone, listOf(Reach.DirectFc))),
             ),
         )
         assertEquals(
-            listOf(Reach.DirectFc, Reach.Lan, Reach.ViaGround(ground), Reach.PhoneRadio, Reach.CloudLive, Reach.CloudQueue),
+            listOf(Reach.DirectFc, Reach.Lan, Reach.ViaGround(ground), Reach.PhoneRadio),
             merged.single().reaches,
         )
     }
@@ -64,22 +63,22 @@ class NodeRepositoryTest {
         val withUsable = NodeMerger.merge(
             listOf(
                 listOf(node(drone, listOf(Reach.Blocked(BlockReason.NotPaired)))),
-                listOf(node(drone, listOf(Reach.CloudLive))),
+                listOf(node(drone, listOf(Reach.PhoneRadio))),
             ),
         )
-        assertEquals(listOf(Reach.CloudLive), withUsable.single().reaches)
+        assertEquals(listOf(Reach.PhoneRadio), withUsable.single().reaches)
 
         val onlyBlocked = NodeMerger.merge(
-            listOf(listOf(node(drone, listOf(Reach.Blocked(BlockReason.SignedOut), Reach.Blocked(BlockReason.SignedOut))))),
+            listOf(listOf(node(drone, listOf(Reach.Blocked(BlockReason.NoGrant), Reach.Blocked(BlockReason.NoGrant))))),
         )
-        assertEquals(listOf<Reach>(Reach.Blocked(BlockReason.SignedOut)), onlyBlocked.single().reaches)
+        assertEquals(listOf<Reach>(Reach.Blocked(BlockReason.NoGrant)), onlyBlocked.single().reaches)
     }
 
     @Test
     fun descriptiveFieldsComeFromBestReachAndLivenessIsBest() {
         val merged = NodeMerger.merge(
             listOf(
-                listOf(node(drone, listOf(Reach.CloudLive), name = "Cloud name", profile = NodeProfile.Drone, liveness = Liveness.Stale, version = "1.0", lastSeen = 50)),
+                listOf(node(drone, listOf(Reach.PhoneRadio), name = "Radio name", profile = NodeProfile.Drone, liveness = Liveness.Stale, version = "1.0", lastSeen = 50)),
                 listOf(node(drone, listOf(Reach.Lan), name = "Lan name", liveness = Liveness.Live, fc = FcVariant.MavlinkPx4, lastSeen = 20)),
             ),
         ).single()

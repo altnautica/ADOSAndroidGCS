@@ -4,11 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.altnautica.gcs.core.agent.discovery.DiscoveredAgent
 import com.altnautica.gcs.core.agent.discovery.LanDiscovery
-import com.altnautica.gcs.core.agent.discovery.PairingCode
 import com.altnautica.gcs.core.agent.pairing.PairingFailure
 import com.altnautica.gcs.core.agent.pairing.PairingInfo
 import com.altnautica.gcs.core.agent.pairing.PairingOutcome
 import com.altnautica.gcs.core.agent.pairing.PairingService
+import com.altnautica.gcs.core.agent.pairing.SharedNode
+import com.altnautica.gcs.core.agent.pairing.SharedNodeInbox
 import com.altnautica.gcs.core.agent.wifi.GroundStationApStore
 import com.altnautica.gcs.core.agent.wifi.GroundStationCredential
 import com.altnautica.gcs.core.agent.wifi.WifiConnectionManager
@@ -39,17 +40,15 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** The connect sheet's pages. */
-enum class ConnectPage { Home, Code, ManualHost, Usb, Network, WifiJoin }
+enum class ConnectPage { Home, ManualHost, Usb, Network, WifiJoin }
 
 /** A discovered agent row, with whether this phone already holds its key. */
 data class DiscoveredRow(val agent: DiscoveredAgent, val haveKey: Boolean)
 
 /** Why a connect attempt stopped. */
 sealed interface ConnectError {
-    data object CodeNotFound : ConnectError
     data object AlreadyPaired : ConnectError
     data object Unauthorized : ConnectError
     data object Unreachable : ConnectError
@@ -66,19 +65,14 @@ data class ConnectUiState(
     /** Discovery has run [ConnectViewModel.DISCOVERY_HELP_MS] without finding any node. */
     val discoverySlow: Boolean = false,
     val busy: Boolean = false,
-    /** While [busy]: waiting for discovery to find the node (true) rather than pairing with it. */
-    val searching: Boolean = false,
     val error: ConnectError? = null,
     /** A node answered as already paired; its API key is needed to add it here. */
     val needsKeyFor: String? = null,
     /** The node a successful step resolved to; the screen navigates there once. */
     val connected: DeviceId? = null,
-    // Code page
-    val code: String = "",
-    val codeError: InputError? = null,
-    /** The code and host came from a pairing link: shown for the operator to check before Pair. */
-    val fromLink: Boolean = false,
     // Manual host page
+    /** Opened as "Remote (Tailscale)": the page asks for the node's tailnet address. */
+    val remote: Boolean = false,
     val host: String = "",
     val hostError: InputError? = null,
     val apiKey: String = "",
@@ -104,7 +98,7 @@ data class ConnectUiState(
 )
 
 /**
- * Every way to add a node: LAN discovery, pairing code, manual host (with an
+ * Every way to add a node: LAN discovery, manual host or tailnet address (with an
  * API key for a node paired elsewhere), USB flight controller, UDP/TCP
  * endpoint, ground-station Wi-Fi join, and the demo vehicle.
  */
@@ -119,6 +113,7 @@ class ConnectViewModel @Inject constructor(
     private val wifi: WifiConnectionManager,
     private val apStore: GroundStationApStore,
     private val demo: DemoSettings,
+    private val sharedNodes: SharedNodeInbox,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ConnectUiState())
@@ -160,30 +155,20 @@ class ConnectViewModel @Inject constructor(
     private data class Extra(val usb: List<UsbFlightController>, val baud: Int, val demo: Boolean, val wifi: WifiJoinState)
 
     /**
-     * Applies a deep link (`adosgcs://pair?code=&host=`): fills the Code page (or the manual host page) and
-     * waits for the operator's Pair tap; a link never claims on its own. A link opened on a cold start arrives
-     * before discovery has resolved anything, so Pair on a linked code without a usable host waits up to
-     * [DEEP_LINK_DISCOVERY_MS] for a node to advertise it before reporting it missing.
+     * Applies a pair link: a shared node is saved once its key is proven; a host (LAN address or
+     * tailnet URL) fills the manual host page and waits for the operator's Pair tap.
      */
-    fun applyDeepLink(code: String?, host: String?) {
-        when {
-            !code.isNullOrBlank() -> _state.update {
-                it.copy(
-                    page = ConnectPage.Code,
-                    code = code.uppercase(),
-                    host = host.orEmpty(),
-                    fromLink = true,
-                    codeError = EndpointValidation.code(code),
-                    error = null,
-                )
-            }
-            !host.isNullOrBlank() -> _state.update { it.copy(page = ConnectPage.ManualHost, host = host) }
-        }
+    fun applyDeepLink(host: String?) {
+        sharedNodes.take()?.let { return importShared(it) }
+        if (!host.isNullOrBlank()) _state.update { it.copy(page = ConnectPage.ManualHost, host = host) }
     }
 
-    fun open(page: ConnectPage) = _state.update { it.copy(page = page, error = null, needsKeyFor = null) }
+    fun open(page: ConnectPage) = _state.update { it.copy(page = page, remote = false, error = null, needsKeyFor = null) }
 
-    fun back() = _state.update { it.copy(page = ConnectPage.Home, error = null, needsKeyFor = null, probed = null) }
+    /** The manual host page, asking for a node's tailnet address (`https://<node>.<tailnet>.ts.net`). */
+    fun openRemote() = _state.update { it.copy(page = ConnectPage.ManualHost, remote = true, error = null, needsKeyFor = null) }
+
+    fun back() = _state.update { it.copy(page = ConnectPage.Home, remote = false, error = null, needsKeyFor = null, probed = null) }
 
     fun consumeConnected() = _state.update { it.copy(connected = null) }
 
@@ -202,46 +187,6 @@ class ConnectViewModel @Inject constructor(
             return
         }
         claim(hostPort)
-    }
-
-    // ---- code ----------------------------------------------------------------
-
-    /** Editing the code drops the linked host: it belonged to the linked code. */
-    fun setCode(value: String) = _state.update {
-        it.copy(code = value.uppercase(), codeError = null, error = null, host = if (it.fromLink) "" else it.host, fromLink = false)
-    }
-
-    fun submitCode() {
-        val s = _state.value
-        val err = EndpointValidation.code(s.code)
-        if (err != null) return _state.update { it.copy(codeError = err) }
-        val wanted = PairingCode.normalize(s.code)
-        val waitForDiscovery = s.fromLink && EndpointValidation.host(s.host) != null
-        launchBusy {
-            if (waitForDiscovery) {
-                _state.update { it.copy(searching = true) }
-                withTimeoutOrNull(DEEP_LINK_DISCOVERY_MS) {
-                    discovery.browse().first { found -> found.any { it.code == wanted } }
-                }
-                _state.update { it.copy(searching = false) }
-            }
-            resolveAndClaim()
-        }
-    }
-
-    private suspend fun resolveAndClaim() {
-        when (val outcome = pairing.resolveCode(_state.value.code)) {
-            is PairingOutcome.Success -> doClaim(outcome.value.hostPort)
-            is PairingOutcome.Failure -> {
-                // The code is not advertised on this network: a host from the deep link still lets the claim go ahead.
-                val host = _state.value.host
-                if (outcome.failure == PairingFailure.CodeNotFound && EndpointValidation.host(host) == null) {
-                    doClaim(host)
-                } else {
-                    fail(outcome.failure)
-                }
-            }
-        }
     }
 
     // ---- manual host ---------------------------------------------------------
@@ -376,6 +321,14 @@ class ConnectViewModel @Inject constructor(
         }
     }
 
+    /** Saves a node shared from another ground control station once its key is proven. */
+    private fun importShared(node: SharedNode) = launchBusy {
+        when (val r = pairing.importShared(node)) {
+            is PairingOutcome.Success -> _state.update { it.copy(busy = false, connected = r.value.id) }
+            is PairingOutcome.Failure -> fail(r.failure)
+        }
+    }
+
     private fun launchBusy(block: suspend () -> Unit) {
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, error = null) }
@@ -386,16 +339,13 @@ class ConnectViewModel @Inject constructor(
 
     companion object {
         private const val STOP_GRACE_MS = 5_000L
-        /** How long a deep-linked code waits for LAN discovery to find its node. */
-        const val DEEP_LINK_DISCOVERY_MS = 10_000L
         /** How long discovery runs empty before the screen shows network help. */
         const val DISCOVERY_HELP_MS = 10_000L
         private const val MIN_WPA = 8
 
         fun PairingFailure.toError(): ConnectError = when (this) {
             PairingFailure.AlreadyPaired -> ConnectError.AlreadyPaired
-            PairingFailure.CodeNotFound -> ConnectError.CodeNotFound
-            PairingFailure.InvalidCode, PairingFailure.InvalidHost, PairingFailure.IncompleteAnswer -> ConnectError.InvalidAnswer
+            PairingFailure.InvalidHost, PairingFailure.IncompleteAnswer -> ConnectError.InvalidAnswer
             PairingFailure.VaultUnavailable -> ConnectError.CredentialStoreUnavailable
             is PairingFailure.Agent -> when (val e = error) {
                 com.altnautica.gcs.core.agent.http.AgentError.Unauthorized,

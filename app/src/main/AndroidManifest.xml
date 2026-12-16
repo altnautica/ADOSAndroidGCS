@@ -60,7 +60,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Pairing deep link: adosgcs://pair?code=<code>&host=<host> -->
+            <!-- Pair link: adosgcs://pair?host=<host>, ?url=<tailnet url>, or #import=<shared node> -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -68,6 +68,17 @@
                 <data
                     android:host="pair"
                     android:scheme="adosgcs" />
+            </intent-filter>
+
+            <!-- Mission Control pair links: /pair?host=, /pair?url=, /pair#import=<shared node> -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="command.altnautica.com"
+                    android:path="/pair" />
             </intent-filter>
 
             <!-- A supported USB radio plugged in: "always open with" this app

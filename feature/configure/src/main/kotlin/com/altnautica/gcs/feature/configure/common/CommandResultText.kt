@@ -17,5 +17,4 @@ fun commandResultText(resources: Resources, result: CommandResult): String = whe
     CommandResult.Unsupported -> resources.getString(R.string.cfg_result_unsupported)
     CommandResult.Timeout -> resources.getString(R.string.cfg_result_timeout)
     is CommandResult.Denied -> resources.getString(R.string.cfg_result_denied, linkReasonOrMessage(resources, result.reason))
-    is CommandResult.Queued -> resources.getString(R.string.cfg_result_queued)
 }

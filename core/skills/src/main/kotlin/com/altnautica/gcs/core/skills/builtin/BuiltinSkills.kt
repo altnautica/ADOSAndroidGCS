@@ -452,11 +452,11 @@ class TableBuiltinSkill(val spec: BuiltinSpec) : BuiltinSkill(
         val guided = ctxModes(ctx).firstOrNull { it.name.equals(GUIDED, ignoreCase = true) }
         if (guided != null && !guided.name.equals(ctx.mode?.name, ignoreCase = true)) {
             val switched = send(ctx, VehicleCommand.SetMode(guided))
-            if (switched != CommandResult.Accepted && switched !is CommandResult.Queued) return switched
+            if (switched != CommandResult.Accepted) return switched
         }
         if (ctx.armed != true) {
             val armed = send(ctx, VehicleCommand.Arm())
-            if (armed != CommandResult.Accepted && armed !is CommandResult.Queued) return armed
+            if (armed != CommandResult.Accepted) return armed
         }
         return send(ctx, VehicleCommand.Takeoff(takeoffAltitude(args)))
     }

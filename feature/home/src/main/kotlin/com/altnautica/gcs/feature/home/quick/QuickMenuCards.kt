@@ -110,7 +110,7 @@ internal fun VehicleStatusCard(vehicle: FleetCard?, cockpit: CockpitSummary?) {
             Line(if (pct != null) stringResource(R.string.home_battery, pct) else stringResource(R.string.home_battery_unknown))
             vehicle.keptHeardAtMs?.let { Line(keptAgeLabel(it)) }
         }
-        Line(stringResource(livenessLabel(node.liveness)) + SEPARATOR + stringResource(reachLabel(node.reaches.firstOrNull())))
+        Line(stringResource(livenessLabel(node.liveness)) + SEPARATOR + stringResource(reachLabel(node.reaches.firstOrNull(), node.viaTailnet)))
         if (cockpit != null && cockpit.nodeId == node.id) {
             Line(stringResource(R.string.home_quick_preflight, cockpit.preflightDone, cockpit.preflightTotal))
         }

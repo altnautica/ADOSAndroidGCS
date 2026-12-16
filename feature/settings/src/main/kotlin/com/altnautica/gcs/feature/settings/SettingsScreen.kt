@@ -59,7 +59,6 @@ internal class SettingsLinks(
     val onOpenController: () -> Unit,
     val onOpenOfflineMaps: () -> Unit,
     val onOpenLicences: () -> Unit,
-    val onOpenCloud: () -> Unit,
     val onOpenPhoneRadio: () -> Unit,
     val versionName: String,
 )
@@ -70,14 +69,13 @@ fun SettingsRoute(
     onOpenController: () -> Unit,
     onOpenOfflineMaps: () -> Unit,
     onOpenLicences: () -> Unit,
-    onOpenCloud: () -> Unit,
     onOpenPhoneRadio: () -> Unit,
     versionName: String,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val links = SettingsLinks(onOpenController, onOpenOfflineMaps, onOpenLicences, onOpenCloud, onOpenPhoneRadio, versionName)
+    val links = SettingsLinks(onOpenController, onOpenOfflineMaps, onOpenLicences, onOpenPhoneRadio, versionName)
     SettingsScreen(state, viewModel, links, onBack, modifier)
 }
 

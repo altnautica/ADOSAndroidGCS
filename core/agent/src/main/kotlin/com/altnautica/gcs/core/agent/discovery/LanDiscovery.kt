@@ -131,12 +131,6 @@ class LanDiscovery @Inject constructor(
     /** Discovered agents, updated as services appear and disappear. */
     fun browse(): Flow<List<DiscoveredAgent>> = shared
 
-    /** The discovered unpaired node advertising [code], if any. */
-    fun findByCode(code: String): DiscoveredAgent? {
-        val wanted = PairingCode.normalize(code)
-        return _agents.value.firstOrNull { it.code == wanted }
-    }
-
     /**
      * The resolved address to dial: IPv4 first, then a global IPv6, then whatever NSD chose.
      * A scoped link-local IPv6 (`fe80::…%wlan0`) cannot be stored or reused across networks.

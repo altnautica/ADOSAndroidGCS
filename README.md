@@ -37,7 +37,7 @@
   </picture>
 </p>
 
-ADOS Android GCS is the native Android ground station of ADOS, an open-source platform for software-defined drones. It is written in Kotlin with Jetpack Compose for phones, tablets and handheld controllers running Android 10 (API 29) or later, in either screen orientation. It reaches an ADOS Drone Agent on the LAN, a flight controller directly over USB, UDP or TCP, and your fleet through the opt-in cloud.
+ADOS Android GCS is the native Android ground station of ADOS, an open-source platform for software-defined drones. It is written in Kotlin with Jetpack Compose for phones, tablets and handheld controllers running Android 10 (API 29) or later, in either screen orientation. It reaches an ADOS Drone Agent on the LAN or over your Tailscale network, and a flight controller directly over USB, UDP or TCP.
 
 It is the handheld counterpart to [ADOS Mission Control](https://github.com/altnautica/ADOSMissionControlGCS): the same drones and the same agents, from a device you carry into the field. Contributions are welcome (see [Contributing](#contributing)).
 
@@ -105,10 +105,10 @@ flowchart LR
   EXT["ADOS Extensions"]
   FC <-- MAVLink --> DA
   DA <-- "long-range radio link" --> GA
-  MC <-- "LAN or cloud relay" --> DA
+  MC <-- "LAN or Tailscale" --> DA
   MC <-- LAN --> GA
-  AG <-- "LAN or cloud" --> DA
-  MCP <-- "LAN or cloud" --> DA
+  AG <-- "LAN or Tailscale" --> DA
+  MCP <-- "LAN or Tailscale" --> DA
   EXT -. "agent plugins" .-> DA
   EXT -. "GCS panels" .-> MC
 ```
@@ -120,7 +120,7 @@ ADOS Ground Agent is the Drone Agent running its ground-station profile.
 |---|---|---|---|
 | ADOS Mission Control | Browser, desktop (Electron) | Ground control station: FC setup, mission planning, flight, 3D simulation, fleet | [ADOSMissionControlGCS](https://github.com/altnautica/ADOSMissionControlGCS) |
 | ADOS Drone Agent | Companion computer on the drone, or a ground node | Onboard agent: MAVLink routing, HD video, long-range radio link, plugins, remote control | [ADOSDroneAgent](https://github.com/altnautica/ADOSDroneAgent) |
-| ADOS Android GCS | Android phones and tablets | Native ground control app for agents on the LAN, direct flight controllers and the cloud | [ADOSAndroidGCS](https://github.com/altnautica/ADOSAndroidGCS) |
+| ADOS Android GCS | Android phones and tablets | Native ground control app for agents on the LAN or your tailnet, and direct flight controllers | [ADOSAndroidGCS](https://github.com/altnautica/ADOSAndroidGCS) |
 | ADOS Extensions | Drone Agent and Mission Control | First-party signed plugins, each with an agent half and a GCS half | [ADOSExtensions](https://github.com/altnautica/ADOSExtensions) |
 | ADOS MCP | Your machine | Model Context Protocol server that lets AI clients operate ADOS drones under scopes and a safety gate | [ADOS-MCP](https://github.com/altnautica/ADOS-MCP) |
 | Documentation | docs.altnautica.com | Public docs for every ADOS product | [Documentation](https://github.com/altnautica/Documentation) |
@@ -165,8 +165,8 @@ Reusable libraries from the ADOS Drone Agent, published on crates.io. Versioning
 The app reaches nodes through every ADOS link family. Each family is a separate module behind the shared contracts in `:core:model`:
 
 - **Agent on the LAN**: REST on port 8080, MAVLink over WebSocket on port 8765, WHEP video, ground-station event streams, and the ground-station relay to the drones it carries.
+- **Agent over Tailscale**: an agent published over HTTPS on your tailnet (`https://<node>.<tailnet>.ts.net`) carries REST, MAVLink (`/api/mavlink/ws`) and video on that one origin, or a tailnet IP (`100.x`) is used like a LAN address. A node shared from another GCS by its share link is added the same way.
 - **Direct flight controller**: USB serial, UDP and TCP.
-- **Cloud** (opt-in): sign-in, MQTT v5 control, WebRTC over MQTT and the fMP4 video relay.
 - **Phone radio**: a WFB link through a USB radio plugged into the phone. It receives, and with a ground-role invite or a fleet the phone bound itself it transmits as the ground: MAVLink and node commands go up the aux uplink, the phone can take the uplink from a ground station and give it back, and **Bind a drone** pairs a factory drone with no ground station.
 
 ## Toolchain
@@ -189,7 +189,6 @@ Gradle 9.6, Android Gradle Plugin 9.4 with built-in Kotlin, Kotlin 2.4, KSP, Hil
 | `:core:map` | MapLibre wrapper, tile providers, offline packs |
 | `:core:skills` | Skill registry, activation pipeline, bindings, input routing |
 | `:core:extensions` | Extension manifests, extension skills and parameters, WebView bridge |
-| `:core:cloud` | Cloud sign-in, fleet, commands, MQTT and cloud video |
 | `:radio:rx` | WFB receive and ground transmit path for the phone radio |
 | `:radio:usb` | USB radio service running in its own process |
 | `:feature:*` | Connect, fleet, node detail, settings, cockpit, plan, configure, logs |

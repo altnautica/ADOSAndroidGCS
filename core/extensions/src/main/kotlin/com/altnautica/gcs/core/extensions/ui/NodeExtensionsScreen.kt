@@ -95,7 +95,7 @@ internal fun NodeExtensionsContent(
         is ExtensionsState.NoAgentPath -> EmptyState(
             icon = Icons.Outlined.CloudOff,
             title = stringResource(R.string.extensions_no_agent_title),
-            message = noPathText(ext.reasonKey),
+            message = noPathText(),
             modifier = modifier,
         )
         is ExtensionsState.Failed -> when (ext.failure) {

@@ -32,6 +32,14 @@ class MiscAgentTest {
         val e = AgentEndpoint.forHost("192.168.1.50:8080", "k")!!
         assertEquals("ws://192.168.1.50:8765/", AgentMavlinkTransport.wsUrl(e))
         assertEquals("ws://[fe80::1]:8765/", AgentMavlinkTransport.wsUrl(AgentEndpoint.forHost("fe80::1", null)!!))
+        assertEquals(
+            "wss://drone-1.example-tailnet.ts.net/api/mavlink/ws",
+            AgentMavlinkTransport.wsUrl(AgentEndpoint.forHost("https://drone-1.example-tailnet.ts.net", "k")!!),
+        )
+        assertEquals(
+            "wss://drone-1.example-tailnet.ts.net:8443/api/mavlink/ws",
+            AgentMavlinkTransport.wsUrl(AgentEndpoint.forHost("https://drone-1.example-tailnet.ts.net:8443", "k")!!),
+        )
     }
 
     @Test

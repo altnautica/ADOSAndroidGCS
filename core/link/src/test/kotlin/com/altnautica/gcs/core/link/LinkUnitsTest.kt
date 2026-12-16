@@ -44,12 +44,12 @@ class LinkUnitsTest {
             NodeSummary(id, "Drone", NodeProfile.Drone, reaches, liveness, null, variant, null, null)
         val merged = VehicleRepository.mergeSummaries(
             listOf(
-                summary(listOf(Reach.CloudQueue), FcVariant.Unknown, Liveness.Stale),
+                summary(listOf(Reach.PhoneRadio), FcVariant.Unknown, Liveness.Stale),
                 summary(listOf(Reach.Lan), FcVariant.MavlinkArdupilot, Liveness.Live),
                 summary(listOf(Reach.ViaGround(DeviceId("gs")), Reach.Lan), FcVariant.Unknown, Liveness.Offline),
             ),
         )!!
-        assertEquals(listOf(Reach.Lan, Reach.ViaGround(DeviceId("gs")), Reach.CloudQueue), merged.reaches)
+        assertEquals(listOf(Reach.Lan, Reach.ViaGround(DeviceId("gs")), Reach.PhoneRadio), merged.reaches)
         assertEquals(FcVariant.MavlinkArdupilot, merged.fcVariant)
         assertEquals(Liveness.Live, merged.liveness)
     }

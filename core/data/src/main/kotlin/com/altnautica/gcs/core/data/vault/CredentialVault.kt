@@ -37,6 +37,8 @@ data class NodeCredential(
     @SerialName("last_ip") val lastIp: String? = null,
     @SerialName("last_port") val lastPort: Int? = null,
     val profile: String? = null,
+    /** HTTPS base on the operator's tailnet, e.g. `https://drone-1.example-tailnet.ts.net`. */
+    @SerialName("tailnet_url") val tailnetUrl: String? = null,
 ) {
     val id: DeviceId get() = DeviceId(deviceId)
 }
@@ -47,7 +49,6 @@ internal data class VaultDocument(
     val nodes: Map<String, NodeCredential> = emptyMap(),
     @SerialName("wfb_invite") val wfbInvite: String? = null,
     @SerialName("phone_ground") val phoneGround: String? = null,
-    @SerialName("cloud_refresh_token") val cloudRefreshToken: String? = null,
     @SerialName("install_id") val installId: String? = null,
     @SerialName("mavlink_signing_keys") val mavlinkSigningKeys: Map<String, String> = emptyMap(),
 )
@@ -62,7 +63,7 @@ class VaultUnreadableException(cause: Throwable) : IOException("Credential vault
 
 /**
  * Encrypted store for every secret the app holds: per-node agent API keys,
- * the phone-radio invite material, and the cloud refresh token.
+ * the phone-radio invite material, the install id and MAVLink signing keys.
  *
  * The plaintext is one JSON document sealed with [CipherEngine] (an AES-256-GCM
  * key in the Android Keystore in production) and kept as base64 in a dedicated
@@ -143,6 +144,12 @@ class CredentialVault(
      * best-effort hint written automatically on discovery changes: while the
      * vault is unreadable it is skipped rather than thrown.
      */
+    /** Store (or with null clear) the tailnet HTTPS base of a paired node. */
+    suspend fun setTailnetUrl(id: DeviceId, url: String?) = mutate { doc ->
+        val existing = doc.nodes[id.value] ?: return@mutate doc
+        if (existing.tailnetUrl == url) doc else doc.copy(nodes = doc.nodes + (id.value to existing.copy(tailnetUrl = url)))
+    }
+
     suspend fun updateAddress(id: DeviceId, lastIp: String?, lastPort: Int?, mdnsHost: String? = null) = try {
         mutate { doc ->
             val existing = doc.nodes[id.value] ?: return@mutate doc
@@ -187,13 +194,9 @@ class CredentialVault(
         it.copy(mavlinkSigningKeys = keys)
     }
 
-    suspend fun cloudRefreshToken(): String? = load().cloudRefreshToken
-
-    suspend fun putCloudRefreshToken(token: String?) = mutate { it.copy(cloudRefreshToken = token) }
-
     /**
      * A random identity minted once per install, presented as `user_id` when
-     * claiming a node while not signed in to the cloud. Random rather than
+     * claiming a node. Random rather than
      * derived from a hardware id because the node stores it in its pairing record.
      */
     suspend fun installId(): String {

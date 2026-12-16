@@ -25,13 +25,12 @@ sealed interface CockpitStatus {
 }
 
 /** Reach badge. */
-enum class ReachBadge { Direct, Lan, ViaGround, Cloud, PhoneRadio, Blocked }
+enum class ReachBadge { Direct, Lan, ViaGround, PhoneRadio, Blocked }
 
 fun Reach.badge(): ReachBadge = when (this) {
     Reach.DirectFc -> ReachBadge.Direct
     Reach.Lan -> ReachBadge.Lan
     is Reach.ViaGround -> ReachBadge.ViaGround
-    Reach.CloudLive, Reach.CloudQueue -> ReachBadge.Cloud
     Reach.PhoneRadio -> ReachBadge.PhoneRadio
     is Reach.Blocked -> ReachBadge.Blocked
 }
@@ -41,7 +40,7 @@ sealed interface StickChip {
     /** No gamepad attached: the chip is hidden. */
     data object NoGamepad : StickChip
 
-    /** The current reach cannot carry manual control (cloud, phone radio, MSP). */
+    /** The current reach cannot carry manual control (phone radio, MSP). */
     data object LinkBlocked : StickChip
 
     /** The vehicle's [mode] is not an assisted mode and this vehicle is not opted in to all modes. */

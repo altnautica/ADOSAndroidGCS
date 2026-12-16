@@ -35,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.core.app.ActivityCompat
@@ -61,6 +60,7 @@ import androidx.compose.ui.unit.dp
 
 /** Example address shown in empty host fields. */
 private const val HOST_PLACEHOLDER = "192.168.1.50"
+private const val TAILNET_PLACEHOLDER = "https://drone-1.example-tailnet.ts.net"
 
 @Composable
 private fun FormColumn(content: @Composable () -> Unit) {
@@ -76,33 +76,9 @@ private fun inputErrorText(e: InputError): String = stringResource(
         InputError.Required -> R.string.connect_input_required
         InputError.InvalidPort -> R.string.connect_input_port
         InputError.InvalidHost -> R.string.connect_input_host
-        InputError.InvalidCode -> R.string.connect_input_code
         InputError.KeyTooShort -> R.string.connect_input_key
     },
 )
-
-@Composable
-internal fun CodePage(state: ConnectUiState, vm: ConnectViewModel) = FormColumn {
-    Text(stringResource(R.string.connect_code_help), color = AdosTheme.colors.fgSecondary)
-    OutlinedTextField(
-        value = state.code,
-        onValueChange = vm::setCode,
-        label = { Text(stringResource(R.string.connect_code_field)) },
-        singleLine = true,
-        isError = state.codeError != null,
-        supportingText = state.codeError?.let { { Text(inputErrorText(it)) } },
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii),
-        modifier = Modifier.fillMaxWidth(),
-    )
-    if (state.fromLink) {
-        StatusChip(
-            StatusLevel.Info,
-            if (state.host.isBlank()) stringResource(R.string.connect_link_no_host) else stringResource(R.string.connect_link_host, state.host),
-        )
-    }
-    BusyRow(state)
-    AdosButton(stringResource(R.string.connect_pair), onClick = vm::submitCode, enabled = !state.busy, modifier = Modifier.fillMaxWidth())
-}
 
 /** What a busy page is doing, so a long wait does not look like nothing happened. */
 @Composable
@@ -116,12 +92,12 @@ private fun BusyRow(state: ConnectUiState) {
 
 @Composable
 internal fun HostPage(state: ConnectUiState, vm: ConnectViewModel) = FormColumn {
-    Text(stringResource(R.string.connect_host_help), color = AdosTheme.colors.fgSecondary)
+    Text(stringResource(if (state.remote) R.string.connect_remote_help else R.string.connect_host_help), color = AdosTheme.colors.fgSecondary)
     OutlinedTextField(
         value = state.host,
         onValueChange = vm::setHost,
         label = { Text(stringResource(R.string.connect_host_field)) },
-        placeholder = { Text(HOST_PLACEHOLDER) },
+        placeholder = { Text(if (state.remote) TAILNET_PLACEHOLDER else HOST_PLACEHOLDER) },
         singleLine = true,
         isError = state.hostError != null,
         supportingText = state.hostError?.let { { Text(inputErrorText(it)) } },
@@ -330,7 +306,6 @@ internal fun WifiJoinPage(state: ConnectUiState, vm: ConnectViewModel) {
 
 /** The busy row's words: looking for a linked node, connecting an endpoint, or pairing. */
 internal fun busyTextRes(state: ConnectUiState): Int = when {
-    state.searching -> R.string.connect_busy_searching
     state.page == ConnectPage.Network -> R.string.connect_busy_connecting
     else -> R.string.connect_busy_pairing
 }

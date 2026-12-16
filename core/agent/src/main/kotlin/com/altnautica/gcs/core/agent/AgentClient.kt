@@ -28,6 +28,10 @@ import com.altnautica.gcs.core.agent.model.api.CommandRequest
 import com.altnautica.gcs.core.agent.model.api.ConfigUpdate
 import com.altnautica.gcs.core.agent.model.api.DashboardPinStatus
 import com.altnautica.gcs.core.agent.model.api.MintedTicket
+import com.altnautica.gcs.core.agent.model.api.TailscaleConnectRequest
+import com.altnautica.gcs.core.agent.model.api.TailscaleConnectResult
+import com.altnautica.gcs.core.agent.model.api.TailscaleHttpsRequest
+import com.altnautica.gcs.core.agent.model.api.TailscaleStatus
 import com.altnautica.gcs.core.agent.model.api.TicketRequest
 import com.altnautica.gcs.core.agent.pairing.PairingInfo
 import com.altnautica.gcs.core.agent.pairing.UnpairResponse
@@ -196,6 +200,32 @@ class AgentClient internal constructor(
 
     suspend fun unpair(): AgentResult<UnpairResponse> =
         sendJson("POST", "api/pairing/unpair", null, UnpairResponse.serializer())
+
+    // ---- remote access (Tailscale) --------------------------------------------
+
+    suspend fun tailscaleStatus(): AgentResult<TailscaleStatus> =
+        get("api/remote-access/tailscale", TailscaleStatus.serializer())
+
+    /** Starts the install job (202); 409 `already_installed`. */
+    suspend fun tailscaleInstall(): AgentResult<TailscaleStatus> =
+        sendJson("POST", "api/remote-access/tailscale/install", null, TailscaleStatus.serializer())
+
+    /** Logs the node in; the answer carries the login link while one is pending. The key is never logged. */
+    suspend fun tailscaleConnect(authKey: String? = null): AgentResult<TailscaleConnectResult> = send(
+        "POST", "api/remote-access/tailscale/connect",
+        TailscaleConnectRequest.serializer(), TailscaleConnectRequest(authKey = authKey),
+        TailscaleConnectResult.serializer(),
+    )
+
+    /** Turns HTTPS publishing on the tailnet on or off; 412 when the tailnet has HTTPS certificates off. */
+    suspend fun tailscaleHttps(enabled: Boolean): AgentResult<TailscaleStatus> = send(
+        "POST", "api/remote-access/tailscale/https",
+        TailscaleHttpsRequest.serializer(), TailscaleHttpsRequest(enabled = enabled),
+        TailscaleStatus.serializer(),
+    )
+
+    suspend fun tailscaleLogout(): AgentResult<TailscaleStatus> =
+        sendJson("POST", "api/remote-access/tailscale/logout", null, TailscaleStatus.serializer())
 
     suspend fun pinStatus(): AgentResult<DashboardPinStatus> =
         get("api/dashboard/pin/status", DashboardPinStatus.serializer())

@@ -4,12 +4,12 @@ import com.altnautica.gcs.core.model.NodeProfile
 import com.altnautica.gcs.feature.node.R
 
 /** Live readout block a section shows above its form. */
-enum class SectionLive { SystemResources, Battery, WfbLink, CameraRoster, Services, None }
+enum class SectionLive { SystemResources, Battery, WfbLink, CameraRoster, Services, RemoteAccess, None }
 
 /**
  * One Agent page section, in the same order and grouping as the Agent page
  * sidebar on the desktop GCS: Node, Radio link, Networking, Fleet, Video &
- * vision, Cloud, System, Extensions.
+ * vision, Remote access, System, Extensions.
  *
  * [fields] are the typed form (dotted config keys; their editor comes from
  * the agent's config schema, and a key the agent's schema lacks is skipped).
@@ -112,11 +112,11 @@ data class AgentSection(
                 subtrees = listOf("video.camera", "video.recording", "video.usb_recovery", "vision"),
             ),
             AgentSection(
-                id = "cloud",
-                titleRes = R.string.agent_section_cloud,
-                live = listOf(SectionLive.None),
-                fields = listOf("server.mode", "pairing.beacon_enabled", "remote_access.provider"),
-                subtrees = listOf("server", "pairing", "remote_access"),
+                id = "remoteAccess",
+                titleRes = R.string.agent_section_remote_access,
+                live = listOf(SectionLive.RemoteAccess),
+                fields = listOf("remote_access.provider"),
+                subtrees = listOf("remote_access"),
                 groundOnlyFields = listOf("ground_station.cloud_uplink"),
             ),
             AgentSection(

@@ -138,14 +138,14 @@ class ViewModelsTest {
     }
 
     @Test
-    fun nodeExtensionsCloudOnlyShowsNoAgentPath() = runTest(dispatcher) {
-        val vm = NodeExtensionsViewModel(repo(listOf(Reach.CloudQueue)))
+    fun nodeExtensionsRadioOnlyShowsNoAgentPath() = runTest(dispatcher) {
+        val vm = NodeExtensionsViewModel(repo(listOf(Reach.PhoneRadio)))
         val collector = backgroundScope.launch { vm.state.collect {} }
         advanceUntilIdle()
         vm.start(NODE)
         advanceUntilIdle()
         assertEquals(
-            ExtensionsState.NoAgentPath(ExtensionReach.REASON_LAN_OR_GROUND_REQUIRED),
+            ExtensionsState.NoAgentPath(ExtensionReach.REASON_NO_AGENT),
             vm.state.value.extensions,
         )
         collector.cancel()

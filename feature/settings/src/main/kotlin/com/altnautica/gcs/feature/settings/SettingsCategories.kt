@@ -203,7 +203,6 @@ private fun LazyListScope.cockpit(state: SettingsUiState, vm: SettingsViewModel)
 }
 
 private fun LazyListScope.connections(state: SettingsUiState, vm: SettingsViewModel, links: SettingsLinks) {
-    item { LinkRow(stringResource(R.string.settings_cloud), stringResource(R.string.settings_cloud_summary), links.onOpenCloud) }
     item { LinkRow(stringResource(R.string.settings_phone_radio), stringResource(R.string.settings_phone_radio_summary), links.onOpenPhoneRadio) }
     item {
         SwitchSettingRow(

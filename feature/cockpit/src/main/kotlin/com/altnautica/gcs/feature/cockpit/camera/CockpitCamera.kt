@@ -108,7 +108,7 @@ internal class CockpitCamera(private val scope: CoroutineScope, private val cont
 }
 
 /** The camera accepted (or queued) the command itself. */
-internal fun CommandResult.cameraTookIt(): Boolean = this == CommandResult.Accepted || this is CommandResult.Queued
+internal fun CommandResult.cameraTookIt(): Boolean = this == CommandResult.Accepted
 
 /** The next digital zoom level, 1× ↔ 2× ↔ 4×. */
 internal fun digitalZoomStep(current: Int, step: Int): Int {

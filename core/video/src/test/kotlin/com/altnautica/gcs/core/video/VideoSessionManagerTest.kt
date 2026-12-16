@@ -16,7 +16,7 @@ import org.junit.Test
 
 class VideoSessionManagerTest {
 
-    private val src = VideoSource.CloudRelay(DeviceId("drone-1"))
+    private val src = VideoSource.AgentWhep(DeviceId("drone-1"), "http://192.168.1.50:8080/", null)
 
     private class FakeHandle(override val source: VideoSource) : VideoSessionHandle {
         override val state = MutableStateFlow<VideoState>(VideoState.Idle)
@@ -36,7 +36,7 @@ class VideoSessionManagerTest {
 
     private class FakeFactory : VideoSourceFactory {
         val created = mutableListOf<FakeHandle>()
-        override fun supports(src: VideoSource) = src is VideoSource.CloudRelay
+        override fun supports(src: VideoSource) = src is VideoSource.AgentWhep
         override fun create(src: VideoSource) = FakeHandle(src).also { created += it }
     }
 

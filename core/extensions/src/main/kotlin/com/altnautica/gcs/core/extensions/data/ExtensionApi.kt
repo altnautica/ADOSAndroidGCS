@@ -237,6 +237,6 @@ class AgentExtensionApiProvider @Inject constructor(
     override suspend fun forNode(node: DeviceId, reach: ExtensionReach): ExtensionApi? = when (reach) {
         ExtensionReach.Lan -> clients.forNode(node)?.let { AgentExtensionApi(it, sockets) }
         is ExtensionReach.ViaGround -> clients.forCarried(reach.groundId, node)?.let { AgentExtensionApi(it, sockets) }
-        ExtensionReach.CloudOnly, ExtensionReach.Unreachable -> null
+        ExtensionReach.Unreachable -> null
     }
 }

@@ -21,7 +21,7 @@ class LanNodeAssemblerTest {
 
     private fun discovered(id: String, paired: Boolean) = DiscoveredAgent(
         serviceName = "svc-$id", deviceId = id, name = "Found $id", version = "1.0", board = null,
-        paired = paired, profile = "drone", role = null, code = null, host = "192.168.1.70", port = 8080, lastSeenMs = now,
+        paired = paired, profile = "drone", role = null, host = "192.168.1.70", port = 8080, lastSeenMs = now,
     )
 
     @Test

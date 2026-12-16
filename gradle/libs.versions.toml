@@ -19,8 +19,6 @@ okhttp = "5.5.0"
 webrtc = "150.7871.01"
 maplibre = "13.6.1"
 usbSerial = "3.11.0"
-hivemq = "1.4.0"
-convex = "0.8.0"
 webkit = "1.17.1"
 junit = "4.13.2"
 turbine = "1.2.1"
@@ -83,9 +81,6 @@ okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver3", version
 webrtc-android = { module = "io.github.webrtc-sdk:android", version.ref = "webrtc" }
 maplibre-android = { module = "org.maplibre.gl:android-sdk", version.ref = "maplibre" }
 usb-serial-android = { module = "com.github.mik3y:usb-serial-for-android", version.ref = "usbSerial" }
-hivemq-mqtt-client = { module = "com.hivemq:hivemq-mqtt-client", version.ref = "hivemq" }
-hivemq-mqtt-client-websocket = { module = "com.hivemq:hivemq-mqtt-client-websocket", version.ref = "hivemq" }
-convex-android = { module = "dev.convex:android-convexmobile", version.ref = "convex" }
 junit = { module = "junit:junit", version.ref = "junit" }
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
 mockk = { module = "io.mockk:mockk", version.ref = "mockk" }

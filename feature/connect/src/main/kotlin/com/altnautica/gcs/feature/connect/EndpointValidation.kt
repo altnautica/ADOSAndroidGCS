@@ -1,9 +1,9 @@
 package com.altnautica.gcs.feature.connect
 
-import com.altnautica.gcs.core.agent.discovery.PairingCode
+import com.altnautica.gcs.core.model.Tailnet
 
 /** Field-level problems the connect forms report before anything is sent. */
-enum class InputError { Required, InvalidPort, InvalidHost, InvalidCode, KeyTooShort }
+enum class InputError { Required, InvalidPort, InvalidHost, KeyTooShort }
 
 /** Pure validation for the connect forms. */
 object EndpointValidation {
@@ -21,11 +21,14 @@ object EndpointValidation {
 
     /**
      * A host as the operator types it: IPv4, IPv6 (bare or bracketed), or a DNS
-     * / mDNS name, optionally followed by `:port` (not for bare IPv6).
+     * / mDNS name, optionally followed by `:port` (not for bare IPv6). With [allowPort],
+     * a tailnet URL is accepted too: `https://<name>.ts.net[:port]` or
+     * `http(s)://<100.64.0.0/10 address>[:port]`.
      */
     fun host(text: String, allowPort: Boolean = true): InputError? {
         val t = text.trim()
         if (t.isEmpty()) return InputError.Required
+        if (allowPort && t.contains("://")) return tailnetUrl(t)
         if (t.contains("://") || t.contains('/') || t.any { it.isWhitespace() }) return InputError.InvalidHost
         val (h, port) = splitHostPort(t) ?: return InputError.InvalidHost
         if (port != null && (!allowPort || port(port) != null)) return InputError.InvalidHost
@@ -37,10 +40,20 @@ object EndpointValidation {
         }
     }
 
-    fun code(text: String): InputError? {
-        val n = PairingCode.normalize(text)
-        if (n.isEmpty()) return InputError.Required
-        return if (PairingCode.isValid(n)) null else InputError.InvalidCode
+    /** `https://<name>.ts.net[:port]` or `http(s)://100.64.0.0/10[:port]`, with at most a trailing `/`. */
+    private fun tailnetUrl(t: String): InputError? {
+        val scheme = t.substringBefore("://").lowercase()
+        if (scheme != "http" && scheme != "https") return InputError.InvalidHost
+        val rest = t.substringAfter("://").removeSuffix("/")
+        if (rest.isEmpty() || rest.contains('/') || rest.any { it.isWhitespace() || it == '@' || it == '?' || it == '#' }) return InputError.InvalidHost
+        val (h, port) = splitHostPort(rest) ?: return InputError.InvalidHost
+        if (port != null && port(port) != null) return InputError.InvalidHost
+        val ok = when {
+            Tailnet.isIpv4(h) -> true
+            scheme == "https" && HOSTNAME.matches(h) && Tailnet.isName(h) -> true
+            else -> false
+        }
+        return if (ok) null else InputError.InvalidHost
     }
 
     /** An API key is optional; when present it must look like one. */

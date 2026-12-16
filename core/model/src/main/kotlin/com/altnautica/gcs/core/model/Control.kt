@@ -43,9 +43,6 @@ sealed interface CommandResult {
     data object Unsupported : CommandResult
     data object Timeout : CommandResult
     data class Denied(val reason: String) : CommandResult
-
-    /** Queued for later delivery (cloud command queue); not yet accepted by the vehicle. */
-    data class Queued(val receiptId: String) : CommandResult
 }
 
 interface VehicleControl {

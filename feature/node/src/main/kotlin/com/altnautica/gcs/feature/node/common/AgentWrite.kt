@@ -18,6 +18,7 @@ data class WriteLabel(val action: WriteAction, val subject: String? = null)
 
 enum class WriteAction(@StringRes val running: Int, @StringRes val done: Int, @StringRes val noun: Int) {
     Setting(R.string.node_write_running, R.string.node_write_done, R.string.node_noun_setting),
+    RemoteAccess(R.string.node_remote_running, R.string.node_remote_done, R.string.node_noun_remote),
     RestartService(R.string.node_restart_running, R.string.node_restart_done, R.string.node_noun_service),
     GnssBase(R.string.gs_write_gnss_base_running, R.string.gs_write_gnss_base_done, R.string.gs_noun_gnss_base),
     ReleaseSlot(R.string.gs_write_release_running, R.string.gs_write_release_done, R.string.gs_noun_slot),

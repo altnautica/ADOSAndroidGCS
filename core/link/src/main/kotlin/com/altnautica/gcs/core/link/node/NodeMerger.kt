@@ -11,7 +11,7 @@ import com.altnautica.gcs.core.model.Reach
  * Folds the node lists of every link family into one list keyed by [DeviceId].
  *
  * Reaches are unioned and ordered so commandable links come first: direct FC,
- * LAN, via ground station, phone radio, live cloud, cloud queue. A blocked
+ * LAN, via ground station, phone radio. A blocked
  * reach is kept only while the node has no usable reach, so the reason stays
  * visible without hiding a working link. Video source choice is separate and
  * prefers the phone radio (see the video source selector).
@@ -32,9 +32,7 @@ object NodeMerger {
         Reach.Lan -> 1
         is Reach.ViaGround -> 2
         Reach.PhoneRadio -> 3
-        Reach.CloudLive -> 4
-        Reach.CloudQueue -> 5
-        is Reach.Blocked -> 6
+        is Reach.Blocked -> 4
     }
 
     fun orderReaches(reaches: Collection<Reach>): List<Reach> {
@@ -57,6 +55,7 @@ object NodeMerger {
             fcVariant = ordered.firstOrNull { it.fcVariant != FcVariant.Unknown }?.fcVariant ?: FcVariant.Unknown,
             carriedDroneId = ordered.firstNotNullOfOrNull { it.carriedDroneId },
             lastSeenMs = ordered.mapNotNull { it.lastSeenMs }.maxOrNull(),
+            viaTailnet = ordered.any { it.viaTailnet },
         )
     }
 

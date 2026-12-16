@@ -19,6 +19,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.altnautica.gcs.core.agent.pairing.SharedNode
+import com.altnautica.gcs.core.agent.pairing.SharedNodeInbox
 import com.altnautica.gcs.core.designsystem.component.CancelledConfirmGuard
 import com.altnautica.gcs.core.designsystem.component.console.ConsoleCommandDispatcher
 import com.altnautica.gcs.core.designsystem.component.console.ControllerUi
@@ -61,9 +63,12 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var appSettings: AppSettingsRepository
 
+    @Inject
+    lateinit var sharedNodes: SharedNodeInbox
+
     private val consoleCommands = ConsoleCommandDispatcher()
 
-    /** Pair deep links (`adosgcs://pair?code=&host=`), from launch and from later intents. */
+    /** Pair deep links (`adosgcs://pair`, `https://<mission-control>/pair`), from launch and from later intents. */
     private val pairLinks = Channel<PairLink>(Channel.BUFFERED)
     private val pairLinkFlow = pairLinks.receiveAsFlow()
 
@@ -130,7 +135,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
-        parsePairLink(intent)?.let { pairLinks.trySend(it) }
+        parsePairLink(intent)?.let { link ->
+            // The shared node carries its key: it waits in memory, never in navigation state.
+            link.shared?.let(sharedNodes::offer)
+            pairLinks.trySend(link)
+        }
         if (isRadioAttach(intent)) radioAttaches.trySend(Unit)
     }
 
@@ -152,13 +161,20 @@ class MainActivity : ComponentActivity() {
         inputRouter.onKey(event) || super.dispatchKeyEvent(event)
 
     companion object {
-        /** `adosgcs://pair?code=ABCD&host=192.168.1.50`; null for any other intent. */
+        /**
+         * `adosgcs://pair` or a Mission Control pair link `https://<origin>/pair`, with `?host=`,
+         * `?url=<tailnet https url>` or `#import=<shared node>`;
+         * null for any other intent.
+         */
         fun parsePairLink(intent: Intent?): PairLink? {
             val uri = intent?.data ?: return null
-            if (intent.action != Intent.ACTION_VIEW || uri.scheme != "adosgcs" || uri.host != "pair") return null
-            val code = uri.getQueryParameter("code")?.takeIf { it.isNotBlank() }
-            val host = uri.getQueryParameter("host")?.takeIf { it.isNotBlank() }
-            return if (code == null && host == null) null else PairLink(code, host)
+            if (intent.action != Intent.ACTION_VIEW) return null
+            val appLink = uri.scheme == "adosgcs" && uri.host == "pair"
+            val webLink = uri.scheme == "https" && uri.path?.trimEnd('/') == "/pair"
+            if (!appLink && !webLink) return null
+            val host = (uri.getQueryParameter("host") ?: uri.getQueryParameter("url"))?.takeIf { it.isNotBlank() }
+            val shared = SharedNode.payloadFromFragment(uri.encodedFragment)?.let(SharedNode::decode)
+            return if (host == null && shared == null) null else PairLink(host, shared)
         }
 
         /** A `USB_DEVICE_ATTACHED` intent for a radio the phone receiver drives. */

@@ -64,7 +64,7 @@ Sources live in `<module>/src/main/kotlin/`, unit tests in
 - `:core:mavlink`, `:core:link`: codecs, framing, transports, vehicle, protocols.
 - `:core:data`: settings and the credential vault. `:core:database`: Room.
 - `:core:agent`: ADOS agent client, discovery, pairing, Wi-Fi join.
-- `:core:video`, `:core:map`, `:core:skills`, `:core:extensions`, `:core:cloud`.
+- `:core:video`, `:core:map`, `:core:skills`, `:core:extensions`.
 - `:radio:rx`, `:radio:usb`: phone radio receive path and USB radio service.
 - `:feature:{connect,home,node,settings,cockpit,plan,configure,logs}`: screens.
 - `:baselineprofile`: baseline profile generator.

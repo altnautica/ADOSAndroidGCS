@@ -100,7 +100,6 @@ private val REASON_KEYS = mapOf(
     SkillReason.COMMAND_TIMEOUT to "refusal.no_response",
     SkillReason.COMMAND_UNSUPPORTED to "refusal.unknown_action",
     SkillReason.COMMAND_DENIED to "refusal.not_sent",
-    SkillReason.COMMAND_QUEUED to "refusal.queued",
     SkillReason.COMMAND_FAILED to "mav_result.FAILED",
     SkillReason.ALREADY_ARMED to "refusal.already_armed",
     SkillReason.ALREADY_DISARMED to "refusal.already_disarmed",

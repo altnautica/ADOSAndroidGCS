@@ -11,6 +11,7 @@ import com.altnautica.gcs.core.model.Liveness
 import com.altnautica.gcs.core.model.NodeProfile
 import com.altnautica.gcs.core.model.NodeSummary
 import com.altnautica.gcs.core.model.Reach
+import com.altnautica.gcs.core.model.Tailnet
 
 /** The latest status poll of one paired node. */
 data class NodePoll(
@@ -60,6 +61,8 @@ object LanNodeAssembler {
                 fcVariant = fcVariant(poll?.status),
                 carriedDroneId = poll?.carriedDroneId?.let(::DeviceId),
                 lastSeenMs = poll?.lastOkMs,
+                // Mirrors the endpoint choice: not seen here and a tailnet address stored, or a tailnet IP on file.
+                viaTailnet = txt == null && (cred.tailnetUrl != null || cred.lastIp?.let(Tailnet::isIpv4) == true),
             )
         }
 

@@ -18,7 +18,6 @@ data class PairingInfo(
     val board: String? = null,
     val paired: Boolean = false,
     @SerialName("radio_paired") val radioPaired: Boolean? = null,
-    @SerialName("pairing_code") val pairingCode: String? = null,
     @SerialName("owner_id") val ownerId: String? = null,
     @SerialName("mdns_host") val mdnsHost: String? = null,
     val profile: String? = null,
@@ -29,5 +28,4 @@ data class PairingInfo(
 @Serializable
 data class UnpairResponse(
     val status: String? = null,
-    @SerialName("new_code") val newCode: String? = null,
 )

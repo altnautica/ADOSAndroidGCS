@@ -290,7 +290,7 @@ internal data class HeroTarget(val node: DeviceId, val baseUrl: String)
 /**
  * The drone to hold on `hero` while the flight view is [shown]: the flown [node]'s own WHEP
  * endpoint among the video [candidates], whichever source is on screen or failing right now.
- * A drone reached only through a ground station, a cloud path or the phone's own radio holds
+ * A drone reached only through a ground station or the phone's own radio holds
  * nothing.
  */
 internal fun heroTarget(node: NodeSummary?, candidates: List<VideoSource>, shown: Boolean): HeroTarget? {

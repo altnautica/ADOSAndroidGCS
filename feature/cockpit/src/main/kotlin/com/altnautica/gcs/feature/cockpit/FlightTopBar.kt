@@ -221,7 +221,6 @@ internal fun reachText(strings: SetupStringsSpec, badge: ReachBadge): String = s
         ReachBadge.Direct -> "cockpit.reach.direct"
         ReachBadge.Lan -> "cockpit.reach.lan"
         ReachBadge.ViaGround -> "cockpit.reach.via_ground"
-        ReachBadge.Cloud -> "cockpit.reach.cloud"
         ReachBadge.PhoneRadio -> "cockpit.reach.phone_radio"
         ReachBadge.Blocked -> "cockpit.reach.blocked"
     },

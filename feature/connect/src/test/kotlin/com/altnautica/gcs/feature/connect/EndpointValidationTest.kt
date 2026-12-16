@@ -32,17 +32,23 @@ class EndpointValidationTest {
     }
 
     @Test
-    fun tcpHostRejectsPortSuffix() {
-        assertEquals(InputError.InvalidHost, EndpointValidation.host("192.168.1.50:5760", allowPort = false))
-        assertNull(EndpointValidation.host("192.168.1.50", allowPort = false))
+    fun tailnetAddresses() {
+        assertNull(EndpointValidation.host("https://drone-1.example-tailnet.ts.net"))
+        assertNull(EndpointValidation.host("https://drone-1.example-tailnet.ts.net:8443/"))
+        assertNull(EndpointValidation.host("http://100.64.0.1:8080"))
+        assertNull(EndpointValidation.host("https://100.127.255.254"))
+        assertEquals(InputError.InvalidHost, EndpointValidation.host("https://example.com"))
+        assertEquals(InputError.InvalidHost, EndpointValidation.host("http://drone-1.example-tailnet.ts.net"))
+        assertEquals(InputError.InvalidHost, EndpointValidation.host("http://100.128.0.1:8080"))
+        assertEquals(InputError.InvalidHost, EndpointValidation.host("https://drone-1.example-tailnet.ts.net/path"))
+        assertEquals(InputError.InvalidHost, EndpointValidation.host("ftp://100.64.0.1"))
+        assertEquals(InputError.InvalidHost, EndpointValidation.host("https://100.64.0.1", allowPort = false))
     }
 
     @Test
-    fun codes() {
-        assertNull(EndpointValidation.code("abcd-2345"))
-        assertEquals(InputError.Required, EndpointValidation.code(""))
-        // I, O, 0 and 1 are outside the code alphabet.
-        assertEquals(InputError.InvalidCode, EndpointValidation.code("IO01"))
+    fun tcpHostRejectsPortSuffix() {
+        assertEquals(InputError.InvalidHost, EndpointValidation.host("192.168.1.50:5760", allowPort = false))
+        assertNull(EndpointValidation.host("192.168.1.50", allowPort = false))
     }
 
     @Test

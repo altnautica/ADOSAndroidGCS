@@ -5,7 +5,6 @@
     <string name="extensions_empty_title">No extensions installed</string>
     <string name="extensions_empty_message">Install one from the catalog below to add skills, panels and settings to this node.</string>
     <string name="extensions_no_agent_title">Agent not reachable</string>
-    <string name="extensions_cloud_only">Extensions need a LAN or ground-station link to this node.</string>
     <string name="extensions_no_agent">This node has no agent link. Connect over the local network or through its ground station.</string>
     <string name="extensions_denied_title">Access denied</string>
     <string name="extensions_unauthorized">The stored key for this node was refused. Pair the node again.</string>

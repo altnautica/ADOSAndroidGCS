@@ -22,16 +22,14 @@ class VideoSourceSelectorTest {
         NodeSummary(id, "n", NodeProfile.Drone, reaches.toList(), liveness, null, FcVariant.Unknown, null, null)
 
     @Test
-    fun `radio then lan whep then ground whep then p2p then relay`() {
-        val n = node(Reach.CloudLive, Reach.ViaGround(ground), Reach.Lan, Reach.PhoneRadio)
+    fun `radio then lan whep then ground whep`() {
+        val n = node(Reach.ViaGround(ground), Reach.Lan, Reach.PhoneRadio)
 
         assertEquals(
             listOf(
                 VideoSource.PhoneRadio(drone),
                 VideoSource.AgentWhep(drone, urls.getValue(drone), "cam1"),
                 VideoSource.AgentWhep(ground, urls.getValue(ground), "cam1"),
-                VideoSource.CloudP2p(drone),
-                VideoSource.CloudRelay(drone),
             ),
             selector.candidates(n, "cam1") { urls[it] },
         )
@@ -67,7 +65,7 @@ class VideoSourceSelectorTest {
             override fun create(src: VideoSource): VideoSessionHandle = error("not played here")
         }
         val withClaim = VideoSourceSelector(setOf(claiming))
-        assertEquals(listOf(claimed), withClaim.candidates(node(Reach.Lan, Reach.CloudLive), "main") { urls[it] })
+        assertEquals(listOf(claimed), withClaim.candidates(node(Reach.Lan, Reach.PhoneRadio), "main") { urls[it] })
         val other = node(Reach.Lan, id = ground)
         assertEquals(selector.candidates(other, "main") { urls[it] }, withClaim.candidates(other, "main") { urls[it] })
     }

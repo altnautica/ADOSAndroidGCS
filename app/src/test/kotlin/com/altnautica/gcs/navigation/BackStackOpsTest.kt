@@ -56,7 +56,7 @@ class BackStackOpsTest {
 
     @Test
     fun afterConnectKeepsAFlightScreenBelowConnect() {
-        val stack = mutableListOf<NavKey>(HomeKey, CockpitKey("a"), ConnectKey("123456", null))
+        val stack = mutableListOf<NavKey>(HomeKey, CockpitKey("a"), ConnectKey("192.168.1.50"))
         BackStackOps.afterConnect(stack)
         assertEquals(listOf(HomeKey, CockpitKey("a")), stack)
     }

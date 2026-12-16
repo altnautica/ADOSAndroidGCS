@@ -2,7 +2,6 @@ package com.altnautica.gcs.core.agent.discovery
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -11,12 +10,12 @@ class DiscoveryTableTest {
     private fun txt(vararg pairs: Pair<String, String?>): Map<String, ByteArray?> =
         pairs.associate { (k, v) -> k to v?.encodeToByteArray() }
 
-    private fun agent(service: String, host: String, deviceId: String?, now: Long = 1L, code: String? = null) =
+    private fun agent(service: String, host: String, deviceId: String?, now: Long = 1L) =
         AgentTxt.toAgent(
             service,
             host,
             8080,
-            AgentTxt.parse(txt("device_id" to deviceId, "name" to "Bench", "paired" to "false", "profile" to "drone", "code" to code)),
+            AgentTxt.parse(txt("device_id" to deviceId, "name" to "Bench", "paired" to "false", "profile" to "drone")),
             now,
         )
 
@@ -31,7 +30,6 @@ class DiscoveryTableTest {
                 "paired" to "false",
                 "profile" to "ground-station",
                 "role" to "direct",
-                "code" to "k7m2qx",
                 "empty" to "",
                 "nullvalue" to null,
             ),
@@ -43,16 +41,9 @@ class DiscoveryTableTest {
         assertEquals(false, a.paired)
         assertEquals("ground-station", a.profile)
         assertEquals("direct", a.role)
-        assertEquals("K7M2QX", a.code)
         assertEquals("http://192.168.1.50:8080/", a.baseUrl)
         assertFalse(parsed.containsKey("empty"))
         assertFalse(parsed.containsKey("nullvalue"))
-    }
-
-    @Test
-    fun `codes outside the alphabet are dropped`() {
-        assertNull(agent("s", "192.168.1.50", "a", code = "OI01AB").code)
-        assertTrue(PairingCode.isValid(PairingCode.normalize(" k7m-2qx ")))
     }
 
     @Test

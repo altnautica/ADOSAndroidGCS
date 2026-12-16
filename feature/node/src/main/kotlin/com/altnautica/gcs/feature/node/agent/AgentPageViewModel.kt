@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.altnautica.gcs.core.agent.AgentClient
 import com.altnautica.gcs.core.agent.http.AgentResult
+import com.altnautica.gcs.core.agent.pairing.PairingOutcome
+import com.altnautica.gcs.core.agent.pairing.PairingService
 import com.altnautica.gcs.core.model.DeviceId
 import com.altnautica.gcs.core.model.NodeProfile
 import com.altnautica.gcs.core.model.NodeSummary
@@ -54,6 +56,12 @@ data class AgentPageUiState(
     val live: Map<SectionLive, LiveState> = emptyMap(),
     /** Input the agent's schema rejected locally, by config key. */
     val fieldErrors: Map<String, ConfigValueCodec.Reason> = emptyMap(),
+    /** This app reaches the node over the operator's tailnet right now. */
+    val viaTailnet: Boolean = false,
+    /** The tailnet HTTPS base this app stores for the node. */
+    val tailnetUrl: String? = null,
+    /** A Tailscale login link a Connect answered with; the page opens it once. */
+    val tailscaleLoginUrl: String? = null,
 )
 
 /**
@@ -66,6 +74,7 @@ class AgentPageViewModel @AssistedInject constructor(
     @Assisted private val nodeId: String,
     private val nodes: NodeRepository,
     private val clients: NodeClients,
+    private val pairing: PairingService,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -90,7 +99,7 @@ class AgentPageViewModel @AssistedInject constructor(
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             val node = node()
-            _state.update { it.copy(profile = node.profile) }
+            _state.update { it.copy(profile = node.profile, viaTailnet = node.viaTailnet, tailnetUrl = pairing.tailnetUrl(node.id)) }
             val client = clients.clientFor(node)
             if (client == null) {
                 _state.update { it.copy(config = AgentConfigState.Problem(PageProblem.NoAgentLink)) }
@@ -141,6 +150,37 @@ class AgentPageViewModel @AssistedInject constructor(
         }
     }
 
+    // ---- remote access (Tailscale) -------------------------------------------
+
+    fun tailscaleInstall() = tailscale { it.tailscaleInstall() }
+
+    /** Logs the node in to Tailscale; a login link in the answer is opened for the operator. */
+    fun tailscaleConnect(authKey: String?) = tailscale { client ->
+        client.tailscaleConnect(authKey?.trim()?.ifEmpty { null }).also { r ->
+            if (r is AgentResult.Ok) r.value.authUrl?.let { url -> _state.update { it.copy(tailscaleLoginUrl = url) } }
+        }
+    }
+
+    fun tailscaleHttps(enabled: Boolean) = tailscale { it.tailscaleHttps(enabled) }
+
+    fun tailscaleLogout() = tailscale { it.tailscaleLogout() }
+
+    fun consumeTailscaleLoginUrl() = _state.update { it.copy(tailscaleLoginUrl = null) }
+
+    /** Stores [url] as the node's tailnet address, used whenever the node is not seen on this network. */
+    fun useTailnetAddress(url: String) {
+        viewModelScope.launch {
+            if (pairing.useTailnetUrl(DeviceId(nodeId), url) is PairingOutcome.Success) _state.update { it.copy(tailnetUrl = url.trimEnd('/')) }
+        }
+    }
+
+    private fun tailscale(call: suspend (AgentClient) -> AgentResult<*>) {
+        writes.run(label = WriteLabel(WriteAction.RemoteAccess), onDone = { refreshLive(SectionLive.RemoteAccess) }) { _ ->
+            val client = clients.clientFor(node()) ?: return@run AgentResult.Err(NO_AGENT_LINK)
+            call(client)
+        }
+    }
+
     private fun reloadConfigQuietly() {
         viewModelScope.launch {
             val client = clients.clientFor(node()) ?: return@launch
@@ -186,6 +226,7 @@ class AgentPageViewModel @AssistedInject constructor(
             SectionLive.WfbLink -> client.wfb().widen()
             SectionLive.CameraRoster -> client.requestJson("GET", "api/video/roster")
             SectionLive.Services -> client.services()
+            SectionLive.RemoteAccess -> client.requestJson("GET", "api/remote-access/tailscale")
             SectionLive.None -> error("unreachable")
         }
     }
