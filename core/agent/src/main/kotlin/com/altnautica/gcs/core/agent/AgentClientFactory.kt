@@ -66,10 +66,11 @@ class AgentEndpoints @Inject constructor(
         val credential = vault.node(node) ?: return@withContext none(node, "not_paired")
         val usable = discovered?.takeUnless { isLinkLocal(it.host) }
         val lastIp = credential.lastIp?.takeUnless { isLinkLocal(it) }
+        val tailnetUrl = credential.tailnetUrl
         // Seen on this network: the LAN wins. Otherwise the tailnet address, when one is stored, reaches it anywhere.
         val host = when {
             usable != null -> "${hostLiteral(usable.host)}:${usable.port}"
-            credential.tailnetUrl != null -> credential.tailnetUrl
+            tailnetUrl != null -> tailnetUrl
             lastIp != null -> "${hostLiteral(lastIp)}:${credential.lastPort ?: AgentEndpoint.CONTROL_PORT}"
             else -> credential.mdnsHost ?: return@withContext none(node, "no_address")
         }
