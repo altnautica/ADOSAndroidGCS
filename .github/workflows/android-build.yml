@@ -3,8 +3,36 @@ name: Android Build
 on:
   push:
     branches: [main]
+    # A release tag runs the minified release build below.
+    tags: ['v*']
+    # Docs-only commits cannot change the app. THIRD_PARTY_NOTICES.md stays
+    # in: the build bundles it and a unit test parses it. Order matters: a
+    # later positive pattern re-includes a path an earlier `!` excluded.
+    paths:
+      - '**'
+      - '!**/*.md'
+      - 'THIRD_PARTY_NOTICES.md'
+      - '!LICENSE*'
+      - '!.github/ISSUE_TEMPLATE/**'
+      - '!docs/**'
   pull_request:
     branches: [main]
+    paths:
+      - '**'
+      - '!**/*.md'
+      - 'THIRD_PARTY_NOTICES.md'
+      - '!LICENSE*'
+      - '!.github/ISSUE_TEMPLATE/**'
+      - '!docs/**'
+  # Weekly run of the minified release build.
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+# A newer push to the same ref supersedes an in-flight run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -35,8 +63,11 @@ jobs:
         run: ./gradlew assembleDebug testDebugUnitTest lintDebug
 
       # Unsigned, minified release build: proves the R8 keep rules for the
-      # libraries bound through JNI or reflection still hold.
+      # libraries bound through JNI or reflection still hold. Keep rules change
+      # rarely and R8 is the slowest step, so it runs on a release tag, the
+      # weekly schedule and on demand, not on every push.
       - name: Build minified release
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
         run: ./gradlew :app:assembleRelease
 
       - name: Upload APK artifact
