@@ -56,13 +56,13 @@ data class AdosColorRoles(
 object AdosColors {
     val BrandDark = AdosColorRoles(
         bgCanvas = Color(0xFF000000),
-        bgSurface = Color(0xFF0A0A0A),
-        bgRaised = Color(0xFF1A1A1A),
-        bgHover = Color(0xFF141414),
+        bgSurface = Color(0xFF101010),
+        bgRaised = Color(0xFF1F1F1F),
+        bgHover = Color(0xFF1B1B1B),
         fgPrimary = Color(0xFFEDEDED),
         fgSecondary = Color(0xFFB4B4B4),
         fgTertiary = Color(0xFF909090),
-        borderDefault = Color(0xFF262626),
+        borderDefault = Color(0xFF222222),
         borderStrong = Color(0xFF3D3D3D),
         accentPrimary = Color(0xFF3A82FF),
         accentPrimaryHover = Color(0xFF5B9AFF),
@@ -70,7 +70,7 @@ object AdosColors {
         statusSuccess = Color(0xFF22C55E),
         statusWarning = Color(0xFFF59E0B),
         statusSerious = Color(0xFFF97316),
-        statusError = Color(0xFFEF4444),
+        statusError = Color(0xFFF25050),
         statusInfo = Color(0xFF5B9AFF),
         statusOn = Color(0xFF000000),
         focusRing = Color(0xFF5B9AFF),
@@ -99,10 +99,10 @@ object AdosColors {
     )
 
     val BrandLight = AdosColorRoles(
-        bgCanvas = Color(0xFFFFFFFF),
-        bgSurface = Color(0xFFFAFAFA),
+        bgCanvas = Color(0xFFF5F5F5),
+        bgSurface = Color(0xFFFFFFFF),
         bgRaised = Color(0xFFFFFFFF),
-        bgHover = Color(0xFFF5F5F5),
+        bgHover = Color(0xFFEFEFEF),
         fgPrimary = Color(0xFF171717),
         fgSecondary = Color(0xFF525252),
         fgTertiary = Color(0xFF666666),
@@ -111,11 +111,11 @@ object AdosColors {
         accentPrimary = Color(0xFF2563EB),
         accentPrimaryHover = Color(0xFF1D4ED8),
         accentForeground = Color(0xFFFFFFFF),
-        statusSuccess = Color(0xFF15803D),
-        statusWarning = Color(0xFFB45309),
+        statusSuccess = Color(0xFF137A39),
+        statusWarning = Color(0xFFAE4F08),
         statusSerious = Color(0xFFC2410C),
         statusError = Color(0xFFB91C1C),
-        statusInfo = Color(0xFF2563EB),
+        statusInfo = Color(0xFF2360E6),
         statusOn = Color(0xFFFFFFFF),
         focusRing = Color(0xFF2563EB),
         mediaLetterbox = Color(0xFF000000),
@@ -139,7 +139,7 @@ object AdosColors {
         hudLead = Color(0xFFF5B544),
         hudCoast = Color(0xFFF59E0B),
         hudGt = Color(0xFFA78BFA),
-        termFg = Color(0xFF15803D),
+        termFg = Color(0xFF137A39),
     )
 
     val Nvg = AdosColorRoles(
@@ -272,11 +272,15 @@ object AdosCockpitColors {
 }
 
 object AdosMotion {
+    const val PressMs = 120
+    const val PopoverMs = 180
+    const val PanelMs = 240
     const val QuickMs = 200
     const val BaseMs = 320
     const val SceneMs = 900
     val Standard = CubicBezierEasing(0f, 0f, 0.58f, 1f)
     val Emphasized = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+    val Out = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
 }
 
 object AdosFontWeight {
