@@ -1027,24 +1027,23 @@ data class ModemStatus(
 )
 
 /**
- * The modem view: the configured legs from the modem config file and the
- * usage legs from the data-cap tracker. The connectivity legs are not probed
- * on this front and are always `null`.
+ * The modem view: the configured legs from the modem config file, the live
+ * legs from the net daemon. A live leg is `null` when it was not reported.
  */
 @Serializable
 data class ModemView(
     val apn: String? = null,
     @SerialName("cap_mb") val capMb: Long? = null,
-    val connected: JsonElement? = null,
+    val connected: Boolean? = null,
     @SerialName("data_used_mb") val dataUsedMb: Long? = null,
     val enabled: Boolean,
-    val iface: JsonElement? = null,
-    val ip: JsonElement? = null,
-    val operator: JsonElement? = null,
+    val iface: String? = null,
+    val ip: String? = null,
+    val operator: String? = null,
     val percent: Double? = null,
-    @SerialName("signal_quality") val signalQuality: JsonElement? = null,
-    val state: JsonElement? = null,
-    val technology: JsonElement? = null,
+    @SerialName("signal_quality") val signalQuality: Long? = null,
+    val state: String? = null,
+    val technology: String? = null,
 )
 
 @Serializable
@@ -2241,6 +2240,8 @@ data class VideoStatus(
     val framebus: JsonElement? = null,
     @SerialName("hls_url") val hlsUrl: String? = null,
     val mediamtx: MediamtxStatus,
+    val recording: Boolean? = null,
+    @SerialName("recording_filename") val recordingFilename: String? = null,
     val state: VideoPipelineState,
     @SerialName("whep_url") val whepUrl: String? = null,
 )
@@ -2591,13 +2592,13 @@ data class DiagnosticsLogs(
 )
 
 /**
- * The primary IPv4 and the `eth0` / `wlan0` MACs.
+ * The primary IPv4 and the MACs of the wired port and the Wi-Fi adapter.
  */
 @Serializable
 data class DiagnosticsNetwork(
     val ip: String? = null,
-    @SerialName("mac_eth0") val macEth0: String? = null,
-    @SerialName("mac_wlan0") val macWlan0: String? = null,
+    @SerialName("mac_wifi") val macWifi: String? = null,
+    @SerialName("mac_wired") val macWired: String? = null,
 )
 
 /**
