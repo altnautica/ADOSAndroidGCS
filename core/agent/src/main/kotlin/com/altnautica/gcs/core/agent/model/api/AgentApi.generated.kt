@@ -331,19 +331,10 @@ data class CommandRequest(
 )
 
 /**
- * The `PUT /api/config` body: a dotted key and a scalar value.
- *
- * `fleet_id` rides only with `video.wfb.fleet_slot`: the two make one fleet
- * address, judged and written together (how a ground station delivers the
- * address its registry holds for a drone it paired). With any other key it
- * is refused.
+ * The `PUT /api/config` body. A body with `changes` is the several-key form;
+ * a `key` beside it is ignored.
  */
-@Serializable
-data class ConfigUpdate(
-    @SerialName("fleet_id") val fleetId: Long? = null,
-    val key: String,
-    val value: JsonElement? = null,
-)
+typealias ConfigWrite = JsonElement
 
 /**
  * `POST .../wfb/invite` body.
@@ -2488,6 +2479,39 @@ data class CommandAck(
  * ACCEPTED it, or the pilot ran its action.
  */
 typealias CommandStatus = String
+
+/**
+ * One entry of a `changes` write.
+ */
+@Serializable
+data class ConfigChange(
+    val key: String,
+    val value: JsonElement? = null,
+)
+
+/**
+ * The `PUT /api/config` body for several keys: every change is judged before
+ * any is written, the cross-field rules on the result of all of them.
+ */
+@Serializable
+data class ConfigChanges(
+    val changes: List<ConfigChange>,
+)
+
+/**
+ * The `PUT /api/config` body for one key: a dotted key and a scalar value.
+ *
+ * `fleet_id` rides only with `video.wfb.fleet_slot`: the two make one fleet
+ * address, judged and written together (how a ground station delivers the
+ * address its registry holds for a drone it paired). With any other key it
+ * is refused.
+ */
+@Serializable
+data class ConfigUpdate(
+    @SerialName("fleet_id") val fleetId: Long? = null,
+    val key: String,
+    val value: JsonElement? = null,
+)
 
 /**
  * The battery block of the FC slice, as the router reported it.
