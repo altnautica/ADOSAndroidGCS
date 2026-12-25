@@ -199,7 +199,7 @@ class DemoFcSetup(private val scope: CoroutineScope) : SetupBackend {
     }
 
     override suspend fun revert(snapshot: String): AgentResult<RevertReply> =
-        if (snapshot == SNAPSHOT) AgentResult.Ok(RevertReply(restored = SNAPSHOT_PARAMS)) else AgentResult.Err(AgentError.Server(404, "setup.blocker.unknown_snapshot"))
+        if (snapshot == SNAPSHOT) AgentResult.Ok(RevertReply(writes = SNAPSHOT_PARAMS)) else AgentResult.Err(AgentError.Server(404, "setup.blocker.unknown_snapshot"))
 
     // ---- Steps ------------------------------------------------------------------------
 

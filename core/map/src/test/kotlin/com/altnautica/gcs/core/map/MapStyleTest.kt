@@ -25,6 +25,7 @@ class MapStyleTest {
         moverPerson = 0xFFF59E0B.toInt(),
         moverVehicle = 0xFFA78BFA.toInt(),
         moverUnknown = 0xFF909090.toInt(),
+        moverAircraft = 0xFF2979FF.toInt(),
     )
 
     @Test
@@ -157,5 +158,15 @@ class MapStyleTest {
         val stale = MapOverlays(movers = listOf(MapMover("5", at, MapMoverKind.Person, tip, sigmaM = 0.5, stale = true)))
         val staleRing = Json.parseToJsonElement(MapGeoJson.areas(stale, palette)).jsonObject.getValue("features").jsonArray.single()
         assertEquals("rgba(245,158,11,0.4)", staleRing.jsonObject.getValue("properties").jsonObject.getValue("color").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `an aircraft mover has its own icon and the swarm colour`() {
+        val overlays = MapOverlays(movers = listOf(MapMover("6", GeoPoint(10.0, 20.0), MapMoverKind.Aircraft, null, sigmaM = 0.4, stale = false)))
+        val ids = MapIconIds()
+        MapGeoJson.points(null, null, overlays, ids)
+        assertTrue("mover:Aircraft:false" in ids.requested.keys)
+        val ring = Json.parseToJsonElement(MapGeoJson.areas(overlays, palette)).jsonObject.getValue("features").jsonArray.single()
+        assertEquals("rgba(41,121,255,1.0)", ring.jsonObject.getValue("properties").jsonObject.getValue("color").jsonPrimitive.content)
     }
 }

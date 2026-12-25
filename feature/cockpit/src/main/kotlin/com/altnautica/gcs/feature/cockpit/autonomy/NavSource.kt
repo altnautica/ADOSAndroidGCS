@@ -108,25 +108,30 @@ object NavSource {
             posxy == SRC_NONE && velxy == SRC_FLOW -> flow(flags, set)
             // Parameters unknown (or a source this chip has no row for): derive from the flags.
             has(POS_H_ABS) && (i.gpsFixType ?: 0) >= 3 -> gps(i, flags, set)
-            nav?.mode == "external_nav" && nav.extnavHealth != null -> extNav(nav, flags, set)
-            has(VEL_H) && !has(POS_H_ABS) && !has(POS_H_REL) -> flow(flags, set)
-            else -> gps(i, flags, set)
+            nav?.mode == "external_nav" -> extNav(nav, flags, set)
+            has(POS_H_REL) -> extNav(nav, flags, set)
+            else -> flow(flags, set)
         }
     }
 
+    /**
+     * The Navigation reasons that make a degraded pose unverified, as the pilot counts them,
+     * beside any `imu_feed*`. Any other (a corridor flown on good flow, a map warming up) is
+     * routine: the pilot flies on, and so does the chip.
+     */
+    private val UNVERIFYING_REASONS = setOf("corridor_unmeasured", "flow_disagrees", "ekf_flow_disagree", "heading_unconfirmed")
+
     private fun extNav(nav: NavState?, flags: Int, set: Int): NavChip {
-        // A reason from Navigation on a degraded or lost pose says why the position cannot be trusted.
-        val why = nav?.healthReason
-        if (why != null && (nav.extnavHealth == ExtNavHealth.Degraded || nav.extnavHealth == ExtNavHealth.Lost)) {
-            return NavChip(NavLabel.ExtNav, unverifiedWord(why), NavTone.Crit, activeSet = set)
+        fun row(q: NavQuality, t: NavTone) = NavChip(NavLabel.ExtNav, q, t, activeSet = set)
+        // No Navigation to ask (another companion sends the pose): the flags speak.
+        if (nav == null) {
+            return if (flags and (POS_H_ABS or POS_H_REL) != 0) row(NavQuality.Good, NavTone.Good) else row(NavQuality.NoFix, NavTone.Crit)
         }
-        val (q, t) = when (nav?.extnavHealth) {
-            ExtNavHealth.Good -> NavQuality.Good to NavTone.Good
-            ExtNavHealth.Degraded -> NavQuality.Degraded to NavTone.Warn
-            ExtNavHealth.Lost -> NavQuality.Lost to NavTone.Crit
-            null -> if (flags and (POS_H_ABS or POS_H_REL) != 0) NavQuality.Good to NavTone.Good else NavQuality.NoFix to NavTone.Crit
-        }
-        return NavChip(NavLabel.ExtNav, q, t, activeSet = set)
+        if (nav.extnavHealth == ExtNavHealth.Good) return row(NavQuality.Good, NavTone.Good)
+        val why = nav.healthReason
+        if (why != null && (why in UNVERIFYING_REASONS || why.startsWith("imu_feed"))) return row(unverifiedWord(why), NavTone.Crit)
+        // Navigation reporting no health has no pose: the EKF's flags only say it has not given up on the last one yet.
+        return if (nav.extnavHealth == ExtNavHealth.Degraded) row(NavQuality.Degraded, NavTone.Warn) else row(NavQuality.Lost, NavTone.Crit)
     }
 
     private fun gps(i: NavInputs, flags: Int, set: Int): NavChip {

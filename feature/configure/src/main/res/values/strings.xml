@@ -175,6 +175,10 @@
     <string name="cfg_setup_wizard_interrupted">Interrupted</string>
     <string name="cfg_setup_results">Results</string>
     <string name="cfg_setup_snapshots">Parameter snapshots</string>
+    <string name="cfg_setup_revert_writing">Restoring the snapshot…</string>
+    <string name="cfg_setup_revert_restarting">Snapshot written. The flight controller is restarting…</string>
+    <string name="cfg_setup_revert_done">Snapshot restored. Run the setup again before flying.</string>
+    <string name="cfg_setup_revert_failed">The snapshot was not fully restored. Try again.</string>
     <string name="cfg_setup_hold_to">Hold: %1$s</string>
     <string name="cfg_motor_run_agent">Test motors</string>
     <string name="cfg_setup_direct_title">Setup runs on the vehicle\'s computer</string>

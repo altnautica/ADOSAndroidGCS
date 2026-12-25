@@ -13,6 +13,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
@@ -30,8 +33,8 @@ data class SetupSnapshotState(
      */
     val stale: Boolean = false,
 ) {
-    /** Step actions wait: a request is in flight, or the shown state is not live. */
-    val actionsBlocked: Boolean get() = busy || stale
+    /** Step actions wait: a request is in flight, a snapshot is being restored, or the shown state is not live. */
+    val actionsBlocked: Boolean get() = busy || stale || overview?.revert?.running == true
 
     fun step(wizard: String, step: String): SetupStep? =
         steps[key(wizard, step)] ?: overview?.wizard(wizard)?.steps?.firstOrNull { it.step == step }
@@ -78,6 +81,15 @@ class SetupSession(
                 do {
                     delay(RECONNECT_MS)
                 } while (!refresh())
+            }
+        }
+        jobs += scope.launch {
+            // No stream frame reports a restore's end: read the overview until it settles.
+            _state.map { it.overview?.revert?.running == true }.distinctUntilChanged().collectLatest { running ->
+                while (running) {
+                    delay(REVERT_POLL_MS)
+                    refresh()
+                }
             }
         }
     }
@@ -175,5 +187,6 @@ class SetupSession(
     private companion object {
         const val RECONNECT_MS = 2_000L
         const val FRAME_REREAD_MS = 2_000L
+        const val REVERT_POLL_MS = 1_000L
     }
 }

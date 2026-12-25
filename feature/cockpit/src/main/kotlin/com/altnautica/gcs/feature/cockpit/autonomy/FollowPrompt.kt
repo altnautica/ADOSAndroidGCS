@@ -12,6 +12,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * the bare hardware key that runs it while focus is in the prompt (never while it is elsewhere).
  */
 enum class FollowPromptAction(val wire: String, val key: Char) {
+    Confirm("confirm", 'c'),
     Resume("resume", 'r'),
     Redesignate("redesignate", 'p'),
     Rth("rth", 'h'),
@@ -33,6 +34,7 @@ data class FollowPrompt(val titleKey: String, val bodyKey: String, val actions: 
  */
 object FollowPrompts {
     const val TITLE_KEY = "follow.prompt.await_title"
+    private const val CONFIRM_SUBJECT = "confirm-subject"
     private const val BODY_LOCK_LOST = "follow.prompt.await_body.lock_lost"
 
     /** The body for each hold reason the follow waits with; any other reason reads as a lost lock. */
@@ -42,6 +44,7 @@ object FollowPrompts {
         "predictive-search-off" to "follow.prompt.await_body.predictive_search_off",
         "no-range" to "follow.prompt.await_body.no_range",
         "camera-lost" to "follow.prompt.await_body.camera_lost",
+        CONFIRM_SUBJECT to "follow.prompt.await_body.confirm_subject",
     )
 
     /** Hold reasons a resumed search cannot work from: no prediction left (`no-range`), or no frames to search in (`camera-lost`). */
@@ -51,12 +54,20 @@ object FollowPrompts {
      * The prompt for [s]; null in every phase but `holding-await-operator`. Resume is not
      * offered in strict re-acquire (a resumed search gives up again at once), when there is
      * no prediction left to search from (`no-range`), nor while the follow camera sends no
-     * frames (`camera-lost`).
+     * frames (`camera-lost`). Confirm is offered only while the follow names a likely match
+     * with its box.
      */
     fun of(s: FollowState): FollowPrompt? {
         if (s.phase != FollowPhase.HoldingAwaitOperator) return null
         val canResume = s.reacquireMode != "strict" && s.holdReason !in NO_RESUME
-        val actions = FollowPromptAction.entries.filter { canResume || it != FollowPromptAction.Resume }
+        val canConfirm = s.holdReason == CONFIRM_SUBJECT && s.candidateTrackId != null && s.candidate != null
+        val actions = FollowPromptAction.entries.filter {
+            when (it) {
+                FollowPromptAction.Confirm -> canConfirm
+                FollowPromptAction.Resume -> canResume
+                else -> true
+            }
+        }
         return FollowPrompt(TITLE_KEY, BODY[s.holdReason] ?: BODY_LOCK_LOST, actions)
     }
 
@@ -80,14 +91,21 @@ interface FollowActionTransport {
 
     /** Arms picking a new target on the video. */
     fun startPick()
+
+    /** Locks the likely match the follow named. */
+    fun confirmCandidate()
 }
 
 /**
- * Runs [action] through its transport: search again writes the next `operator_resume_seq`
+ * Runs [action] through its transport: confirm locks the follow's likely match, search again writes the next `operator_resume_seq`
  * ([seq] + 1) to the follow-me config, pick a target arms designation, return home and land run
  * their flight built-ins, and stop writes `active = false`. False when a config write was refused.
  */
 suspend fun runFollowAction(action: FollowPromptAction, seq: Int, t: FollowActionTransport): Boolean = when (action) {
+    FollowPromptAction.Confirm -> {
+        t.confirmCandidate()
+        true
+    }
     FollowPromptAction.Resume -> t.writeFollowConfig(FollowConfig.RESUME_SEQ, JsonPrimitive(seq + 1))
     FollowPromptAction.Redesignate -> {
         t.startPick()
@@ -130,6 +148,8 @@ internal class FollowPromptRunner(
         autonomy.release()
         events.tryEmit(CockpitEvent.PickTarget)
     }
+
+    override fun confirmCandidate() = autonomy.confirmCandidate()
 
     /** Runs [action] against the follow state's [seq]. */
     fun run(action: FollowPromptAction, seq: Int) {

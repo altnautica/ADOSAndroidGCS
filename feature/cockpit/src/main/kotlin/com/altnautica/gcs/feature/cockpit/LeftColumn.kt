@@ -19,6 +19,7 @@ import com.altnautica.gcs.core.model.PilotState
 import com.altnautica.gcs.core.skills.builtin.BuiltinIds
 import com.altnautica.gcs.feature.cockpit.chrome.RoundButton
 import com.altnautica.gcs.feature.cockpit.flow.specText
+import com.altnautica.gcs.feature.cockpit.skillbar.landActionKey
 import androidx.compose.runtime.derivedStateOf
 
 /**
@@ -30,20 +31,25 @@ internal fun leftColumnLands(pilot: PilotState?, bandArmed: Boolean?): Boolean =
 
 /**
  * Take off (opens the Launch sheet) or land, return home, pause: the built-ins' own gates and
- * confirms apply. It reads only whether to offer Land, so pilot frames and band updates that
- * leave that answer alone do not recompose the column.
+ * confirms apply. It reads only whether to offer Land and what Land does, so pilot frames and band updates that
+ * leave those answers alone do not recompose the column.
  */
 @Composable
 internal fun LeftColumn(vm: CockpitViewModel, size: Dp, gap: Dp) {
     val pilot = vm.freshPilotState.collectAsStateWithLifecycle()
     val band = vm.band.collectAsStateWithLifecycle()
+    val landKey by remember { derivedStateOf { landActionKey(pilot.value?.landAction) } }
     val airborne by remember { derivedStateOf { leftColumnLands(pilot.value, band.value.armed) } }
     val labels = vm.cockpitSpec.builtins.builtins.associate { it.id to it.label }
     // Icon and a short word under it (`builtin.short.<id>`), so no action is icon-only.
     @Composable fun short(id: String) = specText("builtin.short.$id")
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically)) {
         if (airborne) {
-            RoundButton(Icons.Outlined.FlightLand, labels[BuiltinIds.LAND].orEmpty(), size, "grid-land", { vm.activate(BuiltinIds.LAND) }, shortLabel = short(BuiltinIds.LAND))
+            val other = landKey?.let { specText(it) }
+            RoundButton(
+                Icons.Outlined.FlightLand, other ?: labels[BuiltinIds.LAND].orEmpty(), size, "grid-land",
+                { vm.activate(BuiltinIds.LAND) }, shortLabel = other ?: short(BuiltinIds.LAND),
+            )
         } else {
             RoundButton(Icons.Outlined.FlightTakeoff, labels[BuiltinIds.TAKEOFF].orEmpty(), size, "grid-takeoff", { vm.openLaunch(true) }, shortLabel = short(BuiltinIds.TAKEOFF))
         }

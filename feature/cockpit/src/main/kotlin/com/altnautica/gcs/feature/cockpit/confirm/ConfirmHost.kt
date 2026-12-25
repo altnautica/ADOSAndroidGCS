@@ -38,6 +38,7 @@ import com.altnautica.gcs.core.designsystem.tokens.AdosRadius
 import com.altnautica.gcs.core.designsystem.tokens.AdosSize
 import com.altnautica.gcs.core.designsystem.tokens.AdosSpacing
 import com.altnautica.gcs.core.model.ConfirmGesture
+import com.altnautica.gcs.core.model.LandAction
 import com.altnautica.gcs.core.skills.builtin.FlyHereSkill
 import com.altnautica.gcs.core.skills.builtin.SkillArgs
 import com.altnautica.gcs.core.skills.builtin.TakeoffAltitude
@@ -45,6 +46,7 @@ import com.altnautica.gcs.feature.cockpit.flow.specText
 import com.altnautica.gcs.feature.cockpit.preflight.preflightItemLabel
 import com.altnautica.gcs.feature.cockpit.skillbar.confirmMessage
 import com.altnautica.gcs.feature.cockpit.skillbar.confirmTitle
+import com.altnautica.gcs.feature.cockpit.skillbar.landActionKey
 import com.altnautica.gcs.feature.cockpit.skillbar.skillLabel
 import kotlin.math.roundToInt
 
@@ -61,9 +63,10 @@ interface ConfirmActions {
  * The confirm sheet: hold, slide or guarded, with altitude stepper and checklist
  * override when they apply. Drawn in the cockpit window so the gamepad button or Enter
  * that holds the confirm keeps reaching the input router. Place it in a full-size box.
+ * [landAction] is what the pilot does with Land now, which its sheet names.
  */
 @Composable
-fun ConfirmHost(state: ConfirmUiState?, actions: ConfirmActions) {
+fun ConfirmHost(state: ConfirmUiState?, actions: ConfirmActions, landAction: LandAction? = null) {
     state ?: return
     val policy = state.request.policy
     val skill = state.request.skill
@@ -72,6 +75,7 @@ fun ConfirmHost(state: ConfirmUiState?, actions: ConfirmActions) {
     // (`stop.hold_label`) that counts down the hold still needed while it is held.
     val isStop = skill.id == com.altnautica.gcs.core.skills.builtin.BuiltinIds.KILL
     val isFlyHere = skill.id == FlyHereSkill.id
+    val landKey = landActionKey(landAction).takeIf { skill.id == com.altnautica.gcs.core.skills.builtin.BuiltinIds.LAND }
     val holdingS = (state.guardCountdown() as? GuardCountdown.Holding)?.seconds
     val holdLabel = when {
         holdingS != null -> specText("hold.keep_holding", "s" to com.altnautica.gcs.feature.cockpit.autonomy.HudGeometry.oneDecimal(holdingS))
@@ -80,8 +84,17 @@ fun ConfirmHost(state: ConfirmUiState?, actions: ConfirmActions) {
         else -> specText("confirm.hold", "s" to com.altnautica.gcs.feature.cockpit.autonomy.HudGeometry.oneDecimal(policy.holdMs / 1000f))
     }
     AdosConfirmSheet(
-        title = if (isStop) specText("cockpit.estop") else confirmTitle(policy.titleKey, skillLabel(skill)),
-        message = targetMode?.let { specText("confirm.mode.to", "mode" to it) } ?: confirmMessage(policy.messageKey),
+        title = when {
+            isStop -> specText("cockpit.estop")
+            landKey != null -> specText(landKey)
+            else -> confirmTitle(policy.titleKey, skillLabel(skill))
+        },
+        message = when {
+            targetMode != null -> specText("confirm.mode.to", "mode" to targetMode)
+            // It does not land where it is: neither line may say so.
+            landKey != null -> specText(if (landAction == LandAction.ReturnCircle) "confirm.rth.message" else "confirm.resume.message")
+            else -> confirmMessage(policy.messageKey)
+        },
         onDismiss = actions::cancel,
         danger = policy.danger,
     ) {

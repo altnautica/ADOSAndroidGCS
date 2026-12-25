@@ -36,6 +36,7 @@ import com.altnautica.gcs.core.designsystem.theme.AdosTheme
 import com.altnautica.gcs.core.designsystem.tokens.AdosRadius
 import com.altnautica.gcs.core.designsystem.tokens.AdosSpacing
 import com.altnautica.gcs.feature.node.R
+import com.altnautica.gcs.feature.node.agent.FIELD_TITLES
 import kotlinx.coroutines.delay
 
 /** Placeholder text for an unknown value (never zero). */
@@ -134,6 +135,17 @@ fun WriteStatus(state: WriteState, runner: AgentWriteRunner, modifier: Modifier 
                 runner.dismiss()
             }
         }
+        is WriteState.NotApplied -> {
+            // Stored, so neither a success nor a failed write: say both halves, and stay until read.
+            StatusChip(
+                StatusLevel.Warning,
+                writeText(state.label.action.noun, state.label).let { noun ->
+                    if (state.reasons.isEmpty()) stringResource(R.string.node_write_not_applied, noun)
+                    else stringResource(R.string.node_write_not_applied_why, noun, state.reasons.joinToString("; "))
+                },
+                modifier = modifier.clickable(onClickLabel = stringResource(R.string.node_dismiss), onClick = runner::dismiss),
+            )
+        }
         is WriteState.Failed -> {
             // Tap to dismiss; it also clears itself so it does not linger across sections.
             StatusChip(
@@ -159,6 +171,7 @@ private const val FAILED_FEEDBACK_MS = 10_000L
 fun writeText(@StringRes res: Int, label: WriteLabel): String {
     val subject = when (label.action) {
         WriteAction.Role -> roleLabel(label.subject)
+        WriteAction.Setting -> FIELD_TITLES[label.subject]?.let { stringResource(it) } ?: label.subject
         else -> label.subject
     }
     return if (subject != null) stringResource(res, subject) else stringResource(res)

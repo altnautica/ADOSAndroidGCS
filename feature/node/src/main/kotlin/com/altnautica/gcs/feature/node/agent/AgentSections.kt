@@ -91,7 +91,15 @@ data class AgentSection(
                 id = "fleet",
                 titleRes = R.string.agent_section_fleet,
                 live = listOf(SectionLive.None),
-                fields = listOf("swarm.enabled", "swarm.mode", "swarm.default_formation", "swarm.default_spacing"),
+                fields = listOf(
+                    "swarm.enabled",
+                    "swarm.mode",
+                    "swarm.default_formation",
+                    "swarm.default_spacing",
+                    "swarm.return_heights.base_m",
+                    "swarm.return_heights.step_m",
+                    "swarm.return_heights.max_m",
+                ),
                 subtrees = listOf("swarm"),
             ),
             AgentSection(

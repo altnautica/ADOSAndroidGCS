@@ -69,7 +69,12 @@ class FollowRecoveryFlowTest {
         override suspend fun visionStatus() = absent
         override suspend fun setDetector(modelId: String) = absent
         override suspend fun mapLive(since: Long) = absent
-        override suspend fun designate(body: JsonObject): AgentResult<JsonElement> = AgentResult.Ok(buildJsonObject { put("designated", true) })
+        val designated = mutableListOf<JsonObject>()
+        var designateRefusal: String? = null
+        override suspend fun designate(body: JsonObject): AgentResult<JsonElement> {
+            designated += body
+            return designateRefusal?.let { AgentResult.Err(AgentError.Server(409, it)) } ?: AgentResult.Ok(buildJsonObject { put("designated", true) })
+        }
 
         override suspend fun putPluginConfig(pluginId: String, key: String, value: JsonElement): AgentResult<JsonElement> {
             writes += Triple(pluginId, key, value)
@@ -133,6 +138,36 @@ class FollowRecoveryFlowTest {
         agent.nav.tryEmit("""{"kind":"follow_event","ts_ms":1,"topic":"follow.stopped","data":{"reason":"lease-revoked"}}""")
         step()
         assertNull("a stopped follow drops the designation", vm.autonomy.designation.value)
+    }
+
+    @Test
+    fun `confirming the likely match locks its own track and a match that moved on says so`() = runTest(dispatcher) {
+        val agent = Agent()
+        val vm = testCockpitVm(FakeVehicle(), agent.apis)
+        val events = mutableListOf<CockpitEvent>()
+        backgroundScope.launch { vm.events.collect { events += it } }
+        fun step() {
+            advanceTimeBy(100)
+            runCurrent()
+        }
+        step()
+        agent.nav.tryEmit(
+            """{"kind":"follow","ts_ms":1,"data":{"active":true,"phase":"holding-await-operator","hold_reason":"confirm-subject","track_id":12,
+            "candidate_track_id":14,"candidate_bbox":{"camera_id":"main","frame_w":640,"frame_h":360,"x":10,"y":20,"w":30,"h":60}}}""",
+        )
+        step()
+
+        agent.designateRefusal = "track_gone"
+        vm.followPrompt.run(FollowPromptAction.Confirm, 3)
+        step()
+        assertTrue("$events", CockpitEvent.TargetRefused("track_gone") in events)
+
+        agent.designateRefusal = null
+        vm.followPrompt.run(FollowPromptAction.Confirm, 3)
+        step()
+        assertEquals(JsonPrimitive(14), agent.designated.last()["track_id"])
+        assertEquals(JsonPrimitive("main"), agent.designated.last()["camera_id"])
+        assertEquals(14, vm.autonomy.designation.value?.trackId)
     }
 
     /** A follow state frame from follow-me, waiting for the operator with [reason]. */

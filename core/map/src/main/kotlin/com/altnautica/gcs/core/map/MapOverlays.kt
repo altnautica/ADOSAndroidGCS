@@ -40,7 +40,7 @@ data class MapRallyPoint(val id: String, val position: GeoPoint, val selected: B
 data class MapHandle(val id: String, val position: GeoPoint)
 
 /** What a tracked mover is; selects its marker shape and colour. */
-enum class MapMoverKind { Person, Vehicle, Unknown }
+enum class MapMoverKind { Person, Vehicle, Unknown, Aircraft }
 
 /**
  * A moving obstacle the vehicle tracks: a marker at [position], an arrow to [arrowTip] (where

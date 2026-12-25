@@ -93,9 +93,11 @@ object TargetState {
         val out = ArrayList<DrawItem>()
         val live = batch?.takeIf { it.cameraId == cameraId && nowMs - it.receivedAtMs <= DETECTION_STALE_MS }
         val reacquired = events.filterIsInstance<FollowEvent.Reacquired>().lastOrNull { nowMs - it.atMs in 0..REACQUIRED_SNAP_MS }
+        // The likely match a waiting follow asks about reads as uncertain.
+        val asked = follow?.takeIf { fresh && it.candidate?.cameraId == cameraId }?.candidateTrackId
         for (d in live?.items.orEmpty()) {
             val mods = HashSet<TargetModifier>()
-            val uncertain = d.lockState == LockState.Uncertain
+            val uncertain = d.lockState == LockState.Uncertain || (asked != null && d.trackId == asked)
             if (reacquired != null && d.trackId == reacquired.trackId) mods += TargetModifier.Reacquired
             val pct = pct(d.confidence)
             if (isDesignated(d, cameraId, designated)) {

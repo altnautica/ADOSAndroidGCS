@@ -61,7 +61,7 @@ class HostPiecesTest {
         val dark = ExtensionTheme.cssVariables(AdosColors.BrandDark)
         assertEquals(32, dark.size)
         assertEquals("#000000", dark["--bg-primary"])
-        assertEquals("#141414", dark["--bg-tertiary"])
+        assertEquals("#1B1B1B", dark["--bg-tertiary"])
         assertEquals("#5B9AFF", dark["--hud-primary"])
         assertEquals("rgba(0, 0, 0, 0.58)", dark["--hud-glass"])
         assertEquals("rgba(255, 255, 255, 0.16)", dark["--hud-hair"])

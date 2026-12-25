@@ -29,7 +29,7 @@ class FollowPromptCasesTest {
 
     @Test
     fun `every shared case yields the expected prompt`() {
-        assertEquals(7, cases.size)
+        assertEquals(9, cases.size)
         for (c in cases) {
             val name = c.getValue("name").jsonPrimitive.content
             val state = requireNotNull(AutonomyParse.follow(c.getValue("state").jsonObject)) { name }
@@ -65,6 +65,7 @@ class FollowPromptCasesTest {
         val writes = mutableListOf<Pair<String, JsonPrimitive>>()
         val flight = mutableListOf<String>()
         var picks = 0
+        var confirms = 0
         var accept = true
 
         override suspend fun writeFollowConfig(key: String, value: JsonPrimitive): Boolean {
@@ -79,6 +80,10 @@ class FollowPromptCasesTest {
         override fun startPick() {
             picks++
         }
+
+        override fun confirmCandidate() {
+            confirms++
+        }
     }
 
     @Test
@@ -92,6 +97,8 @@ class FollowPromptCasesTest {
         assertEquals("return home and land run the left column's built-ins", listOf(BuiltinIds.RTH, BuiltinIds.LAND), t.flight)
         assertTrue(runFollowAction(FollowPromptAction.Redesignate, 3, t))
         assertEquals(1, t.picks)
+        assertTrue(runFollowAction(FollowPromptAction.Confirm, 3, t))
+        assertEquals(1, t.confirms)
         t.accept = false
         assertEquals(false, runFollowAction(FollowPromptAction.Resume, 3, t))
     }
@@ -100,6 +107,7 @@ class FollowPromptCasesTest {
     fun `a bare key runs only an offered action`() {
         val all = FollowPromptAction.entries
         val noResume = all - FollowPromptAction.Resume
+        assertEquals(FollowPromptAction.Confirm, FollowPrompts.actionForKey('c', false, all))
         assertEquals(FollowPromptAction.Resume, FollowPrompts.actionForKey('r', false, all))
         assertEquals(FollowPromptAction.Redesignate, FollowPrompts.actionForKey('P', false, all))
         assertEquals(FollowPromptAction.Rth, FollowPrompts.actionForKey('h', false, all))

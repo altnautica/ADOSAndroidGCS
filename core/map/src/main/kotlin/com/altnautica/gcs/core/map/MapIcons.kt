@@ -81,6 +81,7 @@ internal data class IconPalette(
     val moverPerson: Int,
     val moverVehicle: Int,
     val moverUnknown: Int,
+    val moverAircraft: Int,
     val ink: Int,
     val outline: Int,
 )
@@ -191,7 +192,7 @@ internal class MapIconFactory(private val density: Float, private val palette: I
         return bitmap
     }
 
-    /** A person a dot, a vehicle a square, an unknown mover a triangle; 40 % opaque while stale. */
+    /** A person a dot, a vehicle a square, an unknown mover a triangle, an aircraft a diamond; 40 % opaque while stale. */
     private fun mover(spec: IconSpec.Mover): Bitmap {
         val size = px(18f).toInt().coerceAtLeast(1)
         val bitmap = createBitmap(size, size)
@@ -202,6 +203,7 @@ internal class MapIconFactory(private val density: Float, private val palette: I
                 MapMoverKind.Person -> palette.moverPerson
                 MapMoverKind.Vehicle -> palette.moverVehicle
                 MapMoverKind.Unknown -> palette.moverUnknown
+                MapMoverKind.Aircraft -> palette.moverAircraft
             }
             this.alpha = alpha
         }
@@ -228,6 +230,18 @@ internal class MapIconFactory(private val density: Float, private val palette: I
                     moveTo(c, c - r * 1.2f)
                     lineTo(c + r, c + r * 0.8f)
                     lineTo(c - r, c + r * 0.8f)
+                    close()
+                }
+                canvas.drawPath(path, fill)
+                canvas.drawPath(path, outline)
+            }
+            MapMoverKind.Aircraft -> {
+                val d = r * 1.2f
+                val path = Path().apply {
+                    moveTo(c, c - d)
+                    lineTo(c + d, c)
+                    lineTo(c, c + d)
+                    lineTo(c - d, c)
                     close()
                 }
                 canvas.drawPath(path, fill)

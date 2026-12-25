@@ -58,7 +58,7 @@ class FcSetupApi(private val client: AgentClient) {
     suspend fun abort(wizard: String): AgentResult<WizardReply> =
         client.sendJson("POST", "$ROOT/${AgentClient.segment(wizard)}/abort", EMPTY, WizardReply.serializer())
 
-    /** `POST /api/v1/fc-setup/revert {snapshot}`: restore a parameter snapshot. */
+    /** `POST /api/v1/fc-setup/revert {snapshot}`: start restoring a parameter snapshot. */
     suspend fun revert(snapshot: String): AgentResult<RevertReply> = client.sendJson(
         "POST",
         "$ROOT/revert",

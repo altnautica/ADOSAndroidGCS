@@ -209,6 +209,7 @@ private fun AdosColorRoles.mapPalette() = MapPalette(
     moverPerson = AdosCockpitColors.StateAvoiding.toArgb(),
     moverVehicle = AdosCockpitColors.StateBlocked.toArgb(),
     moverUnknown = AdosCockpitColors.StateStale.toArgb(),
+    moverAircraft = AdosCockpitColors.StateSwarm.toArgb(),
 )
 
 private fun AdosColorRoles.iconPalette() = IconPalette(
@@ -227,6 +228,7 @@ private fun AdosColorRoles.iconPalette() = IconPalette(
     moverPerson = AdosCockpitColors.StateAvoiding.toArgb(),
     moverVehicle = AdosCockpitColors.StateBlocked.toArgb(),
     moverUnknown = AdosCockpitColors.StateStale.toArgb(),
+    moverAircraft = AdosCockpitColors.StateSwarm.toArgb(),
     ink = hudInk.toArgb(),
     outline = bgCanvas.toArgb(),
 )

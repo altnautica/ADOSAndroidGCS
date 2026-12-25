@@ -101,6 +101,20 @@ data class SetupReport(
     val snapshots: List<SetupSnapshot> = emptyList(),
 )
 
+@Serializable
+enum class SetupRevertState {
+    @SerialName("writing") Writing,
+    @SerialName("restarting") Restarting,
+    @SerialName("done") Done,
+    @SerialName("failed") Failed,
+}
+
+/** A snapshot being restored, or how the last restore ended. */
+@Serializable
+data class SetupRevert(val state: SetupRevertState, val snapshot: String) {
+    val running: Boolean get() = state == SetupRevertState.Writing || state == SetupRevertState.Restarting
+}
+
 /** `GET /api/v1/fc-setup`: the wizards of the connected flight controller and their state. */
 @Serializable
 data class FcSetupOverview(
@@ -112,6 +126,7 @@ data class FcSetupOverview(
     val running: SetupRunning? = null,
     val wizards: List<SetupWizard> = emptyList(),
     val report: SetupReport? = null,
+    val revert: SetupRevert? = null,
 ) {
     fun wizard(id: String): SetupWizard? = wizards.firstOrNull { it.id == id }
 
@@ -126,7 +141,11 @@ data class WizardReply(val ok: Boolean = true, val wizard: SetupWizard? = null)
 data class StepReply(val ok: Boolean = true, val step: SetupStep? = null)
 
 @Serializable
-data class RevertReply(val ok: Boolean = true, val restored: Int = 0)
+data class RevertReply(
+    val ok: Boolean = true,
+    /** Parameters queued; the overview's [FcSetupOverview.revert] follows them until they are written. */
+    val writes: Int = 0,
+)
 
 /** One frame of `WS /api/v1/fc-setup/stream`. */
 sealed interface FcSetupEvent {

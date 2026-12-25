@@ -67,7 +67,7 @@ class FollowRecoveryChromeTest {
 
     private fun follow(phase: FollowPhase, remaining: Float? = null) = FollowState(
         phase = phase, trackId = 12, confidence = 0.8f, rangeM = 10.2f, rangeSigmaM = 0.3f,
-        rangeCues = emptySet(), targetSpeedMps = 1.2f, aglM = 15f, aglSource = "rng", reacquireMode = "smart",
+        rangeCues = emptySet(), targetSpeedMps = 1.2f, aglM = 15f, aglSource = "rangefinder", reacquireMode = "smart",
         reacquireRemainingS = remaining, pipelineLatencyMs = null, holdReason = null, bearingDeg = 10f, depressionDeg = 20f,
         targetNed = 2f to 1f, targetVelNed = null, predicted = null,
     )
@@ -127,7 +127,7 @@ class FollowRecoveryChromeTest {
         }
         compose.onNodeWithText("Target lost: holding, waiting for instructions").assertIsDisplayed()
         compose.onNodeWithText("The search found no match for the subject.").assertIsDisplayed()
-        for (a in FollowPromptAction.entries) compose.onNodeWithTag("$FOLLOW_PROMPT_TAG-${a.wire}").assertIsDisplayed()
+        for (a in FollowPromptAction.entries - FollowPromptAction.Confirm) compose.onNodeWithTag("$FOLLOW_PROMPT_TAG-${a.wire}").assertIsDisplayed()
         compose.onNodeWithText("Search again").performClick()
         compose.onNodeWithText("Stop following").performClick()
         compose.onNodeWithText("Return home").performClick()

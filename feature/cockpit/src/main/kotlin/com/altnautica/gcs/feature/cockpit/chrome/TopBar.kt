@@ -82,11 +82,11 @@ class TopBarOverflow {
 
 /**
  * The top bar: one row that never scrolls. Left: the flight-state chip, the status pill,
- * battery, link, navigation source and controller. Right: the layer button, Menu and STOP.
+ * battery, link, navigation source and controller. Right: the layer button, Stop swarm, Menu and STOP.
  * When the row is too narrow, items move into the Menu ([overflow]) in the spec's
  * [overflowOrder] (controller, navigation source, link text, link icon, layer button);
- * then the pill truncates, and last the chip ellipsizes. The chip, pill, battery, Menu and
- * STOP never move, and the two groups never overlap. The chip never takes more than
+ * then the pill truncates, and last the chip ellipsizes. The chip, pill, battery, Stop swarm,
+ * Menu and STOP never move, and the two groups never overlap. The chip never takes more than
  * [chipMaxFrac] of the bar's width (`top_bar.chip.max_frac`); past that it ellipsizes.
  */
 @Composable
@@ -105,11 +105,12 @@ fun TopBar(
     stop: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     chipMaxFrac: Float = DEFAULT_CHIP_MAX_FRAC,
+    swarm: @Composable () -> Unit = {},
 ) {
     val c = LocalChrome.current
     ChromePanel(modifier.fillMaxSize().testTag("top-bar")) {
         Layout(
-            contents = listOf(chip, pill, battery, linkIcon, linkDetail, navSource, controller, layers, menu, stop),
+            contents = listOf(chip, pill, battery, linkIcon, linkDetail, navSource, controller, layers, swarm, menu, stop),
             modifier = Modifier.fillMaxSize().padding(horizontal = c.edge),
         ) { measurables, constraints ->
             val gap = c.gap.roundToPx()
@@ -166,7 +167,7 @@ fun TopBar(
                     x += p.width + gap
                 }
                 // The right group is laid out from the right edge, then placed left to right, so
-                // keyboard and D-pad focus follow the drawn order: layers, Menu, STOP.
+                // keyboard and D-pad focus follow the drawn order: layers, Stop swarm, Menu, STOP.
                 val rightX = IntArray(placeables.size)
                 var r = constraints.maxWidth
                 for (i in placeables.indices.reversed()) {

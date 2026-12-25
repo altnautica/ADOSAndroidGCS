@@ -423,6 +423,7 @@ data class DesignateBody(
     @SerialName("camera_id") val cameraId: String,
     @SerialName("class_label") val classLabel: String? = null,
     val confidence: Double? = null,
+    @SerialName("track_id") val trackId: Long? = null,
 )
 
 /**
@@ -1661,6 +1662,7 @@ data class ReceiverRelays(
  */
 @Serializable
 data class RecordingList(
+    val capturing: Boolean,
     @SerialName("current_filename") val currentFilename: String? = null,
     val items: List<RecordingFile>,
     val recording: Boolean,
@@ -1925,7 +1927,7 @@ data class StatusFull(
     val perceptionTier: String,
     @SerialName("plugin_loopback_guard") val pluginLoopbackGuard: String,
     val profile: String,
-    val radio: JsonElement? = null,
+    val radio: RadioBlock,
     val relaySecretPresent: Boolean,
     val resources: JsonElement? = null,
     val role: String? = null,
@@ -1963,6 +1965,29 @@ data class StorageDiagnostics(
 data class SupervisorRestart(
     val message: String,
     val ok: Boolean,
+)
+
+/**
+ * The `POST /api/swarm/directive` body.
+ */
+@Serializable
+data class SwarmDirectiveRequest(
+    val formation: String? = null,
+    val goal: SwarmGoalPoint? = null,
+    val mode: String,
+    val slots: List<Long>,
+    @SerialName("spacing_m") val spacingM: Double? = null,
+    @SerialName("ttl_s") val ttlS: Long,
+)
+
+/**
+ * An order this node issued.
+ */
+@Serializable
+data class SwarmOrderIssued(
+    val epoch: Long,
+    val ok: Boolean,
+    @SerialName("on_air") val onAir: Boolean,
 )
 
 /**
@@ -2227,6 +2252,7 @@ data class VideoRoster(
 @Serializable
 data class VideoStatus(
     val cameras: DiscoveredCameras,
+    val capturing: Boolean? = null,
     val dependencies: Map<String, VideoDependency>,
     val framebus: JsonElement? = null,
     @SerialName("hls_url") val hlsUrl: String? = null,
@@ -2261,6 +2287,7 @@ data class VisionEngineStatus(
     val models: List<VisionModel>,
     @SerialName("npu_utilization_pct") val npuUtilizationPct: Double? = null,
     @SerialName("source_errors") val sourceErrors: List<JsonElement?>,
+    @SerialName("tracker_enabled") val trackerEnabled: Boolean? = null,
 )
 
 /**
@@ -3128,6 +3155,101 @@ data class RadioAdapterReport(
 )
 
 /**
+ * The `radio` block of `GET /api/status/full`, one shape from either end of
+ * the link. Every field is always present; `null` means nothing measured or
+ * reported it, never a default. With no status view at all, `state` is
+ * `absent` and every other field is null.
+ */
+@Serializable
+data class RadioBlock(
+    val acquireState: String? = null,
+    val adapterChipset: String? = null,
+    val adapterInjectionOk: Boolean? = null,
+    val adapterUsbDegraded: Boolean? = null,
+    val adapterUsbSpeedMbps: Long? = null,
+    val adapters: List<RadioAdapterReport>,
+    val adaptiveBitrateEnabled: Boolean? = null,
+    val autoPairEnabled: Boolean? = null,
+    val backend: String? = null,
+    val band: String? = null,
+    val bandwidthMhz: Long? = null,
+    val bitrateKbps: Long? = null,
+    val channel: Long? = null,
+    val channelLocked: Boolean? = null,
+    val decryptErrors: Long? = null,
+    val driver: String? = null,
+    val fecK: Long? = null,
+    val fecLost: Long? = null,
+    val fecN: Long? = null,
+    val fecRecovered: Long? = null,
+    val freqMhz: Long? = null,
+    val homeChannel: Long? = null,
+    val hopState: String? = null,
+    val iface: String? = null,
+    val linkDiag: String? = null,
+    val linkPreset: String? = null,
+    val lossPercent: Double? = null,
+    val mcsIndex: Long? = null,
+    val mcsLadderCap: Long? = null,
+    val monitorActive: Boolean? = null,
+    val noiseDbm: Double? = null,
+    val packetsAll: Long? = null,
+    val packetsLost: Long? = null,
+    val paired: Boolean,
+    val pairedAt: String? = null,
+    val pairedWithDeviceId: String? = null,
+    val peerWidths: Long? = null,
+    val phyMuted: Boolean? = null,
+    val pinnedRegion: String? = null,
+    val publicKeyFingerprint: String? = null,
+    val reacquireKills: Long? = null,
+    val recommendedBitrateKbps: Long? = null,
+    val recommendedTierIdx: Long? = null,
+    val recommendedTierName: String? = null,
+    val regDomain: String? = null,
+    val regPosture: RadioRegPosture? = null,
+    val regVerified: Boolean? = null,
+    val restartCount: Long? = null,
+    val rfUnverified: Boolean? = null,
+    val rssiDbm: Double? = null,
+    val rxSilentSeconds: Double? = null,
+    val rxZombieKills: Long? = null,
+    val snrDb: Double? = null,
+    val state: RadioLinkState,
+    val topology: String? = null,
+    val txActive: Boolean? = null,
+    val txBytesPerS: Double? = null,
+    val txPowerDbm: Long? = null,
+    val txPowerMaxDbm: Long? = null,
+    val txVideoRecvqBytes: Long? = null,
+    val txVideoStallKills: Long? = null,
+    val txVideoStalled: Boolean? = null,
+    val txZombieKills: Long? = null,
+    val validRxPacketsPerS: Double? = null,
+)
+
+/**
+ * The state of a node's WFB link: the `state` / `link_state` string of the
+ * `wfb-stats` sidecar and the `state` of the status radio block.
+ */
+typealias RadioLinkState = String
+
+/**
+ * Whether the operator pinned an operating region.
+ */
+typealias RadioRegMode = String
+
+/**
+ * The posture both ends resolve from the same config, field for field.
+ */
+@Serializable
+data class RadioRegPosture(
+    val domain: String? = null,
+    val mode: RadioRegMode,
+    val strict: Boolean,
+)
+
+/**
  * One on-disk recording in the `/recording/list` items.
  */
 @Serializable
@@ -3272,6 +3394,16 @@ data class StorageWriteRate(
 )
 
 /**
+ * A point every aircraft of the fleet measures from the same place.
+ */
+@Serializable
+data class SwarmGoalPoint(
+    @SerialName("alt_msl_m") val altMslM: Double,
+    val lat: Double,
+    val lon: Double,
+)
+
+/**
  * The `/status` system block. A leg no source supplies is `null`, never a
  * zero.
  */
@@ -3386,6 +3518,7 @@ data class VideoRadioConfig(
  */
 @Serializable
 data class VideoRecording(
+    val capturing: Boolean,
     val recording: Boolean,
     @SerialName("recording_filename") val recordingFilename: String? = null,
 )
@@ -3502,7 +3635,6 @@ object AgentRoutes {
     val getDiagStorage = AgentRoute("GET", "/api/diag/storage")
     val getDiagVideo = AgentRoute("GET", "/api/diag/video")
     val getFleetEnrollment = AgentRoute("GET", "/api/fleet/enrollment")
-    val getFleetPeers = AgentRoute("GET", "/api/fleet/peers")
     val getLogs = AgentRoute("GET", "/api/logs")
     val getLogsStream = AgentRoute("GET", "/api/logs/stream")
     val getMavlinkPorts = AgentRoute("GET", "/api/mavlink/ports")
@@ -3563,7 +3695,10 @@ object AgentRoutes {
     val postServicesByNameRestart = AgentRoute("POST", "/api/services/{name}/restart")
     val getStatus = AgentRoute("GET", "/api/status")
     val getStatusFull = AgentRoute("GET", "/api/status/full")
+    val postSwarmDirective = AgentRoute("POST", "/api/swarm/directive")
     val getSwarmNeighbors = AgentRoute("GET", "/api/swarm/neighbors")
+    val postSwarmResume = AgentRoute("POST", "/api/swarm/resume")
+    val postSwarmStop = AgentRoute("POST", "/api/swarm/stop")
     val getSystem = AgentRoute("GET", "/api/system")
     val getTelemetry = AgentRoute("GET", "/api/telemetry")
     val getTime = AgentRoute("GET", "/api/time")

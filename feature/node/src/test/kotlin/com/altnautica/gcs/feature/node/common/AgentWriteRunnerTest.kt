@@ -5,6 +5,7 @@ import com.altnautica.gcs.core.agent.http.AgentResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -59,6 +60,28 @@ class AgentWriteRunnerTest {
         runner.run(L_X) { AgentResult.Err(AgentError.Armed(canForce = false)) }
         val s = runner.state.value
         assertTrue(s is WriteState.Failed && s.error == AgentError.Armed(false))
+    }
+
+    @Test
+    fun aStoredValueTheAgentCouldNotApplyIsNeitherSavedNorFailed() = runTest(UnconfinedTestDispatcher()) {
+        val runner = AgentWriteRunner(this)
+        var reloaded = 0
+        val body = """{"status":"ok","persisted":true,"applied":false,"side_effect_failures":["crsf-enabled: denied","systemctl stop x"]}"""
+        runner.run(L_X, onDone = { reloaded++ }) { AgentResult.Ok(Json.parseToJsonElement(body)) }
+        assertEquals(WriteState.NotApplied(L_X, listOf("crsf-enabled: denied", "systemctl stop x")), runner.state.value)
+        assertEquals("the value stands, so the page reads it back", 1, reloaded)
+        runner.dismiss()
+        assertEquals(WriteState.Idle, runner.state.value)
+
+        runner.run(L_X) { AgentResult.Ok(Json.parseToJsonElement("""{"status":"ok","persisted":true,"applied":true}""")) }
+        assertEquals(WriteState.Done(L_X), runner.state.value)
+    }
+
+    @Test
+    fun aValueThatWasNotWrittenToDiskFails() = runTest(UnconfinedTestDispatcher()) {
+        val runner = AgentWriteRunner(this)
+        runner.run(L_X) { AgentResult.Ok(buildJsonObject { put("status", "ok"); put("persisted", false); put("persist_error", "read-only") }) }
+        assertEquals(WriteState.Failed(L_X, null, "read-only"), runner.state.value)
     }
 
     @Test

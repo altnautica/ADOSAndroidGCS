@@ -73,14 +73,32 @@ enum class AvoidState(val wire: String) {
     }
 }
 
-/** Airframe model the onboard pilot flies. */
+/** Airframe model as the onboard pilot sees it. */
 enum class PilotVehicleClass(val wire: String) {
     Multirotor("multirotor"),
     FixedWing("fixedwing"),
-    Vtol("vtol");
+    Vtol("vtol"),
+
+    /** A rover, boat or submarine: the flight controller drives it, the pilot refuses its motion actions. */
+    Surface("surface");
 
     companion object {
         fun of(wire: String?): PilotVehicleClass? = entries.firstOrNull { it.wire == wire }
+    }
+}
+
+/** What the Land action does on this vehicle now (`land_action`). */
+enum class LandAction(val wire: String) {
+    Land("land"),
+
+    /** A fixed wing whose mission has a landing sequence: Land starts it. */
+    LandingSequence("landing_sequence"),
+
+    /** A fixed wing with no landing in its mission: Land returns home and circles. */
+    ReturnCircle("return_circle");
+
+    companion object {
+        fun of(wire: String?): LandAction? = entries.firstOrNull { it.wire == wire }
     }
 }
 
@@ -279,7 +297,7 @@ data class PilotState(
     val receivedAtMs: Long,
     /** Pilot operations the agent accepts from this surface (`goto`, ...). */
     val surfaceOps: Set<String> = emptySet(),
-    /** Height above ground and its source (`rangefinder`, `baro`, ...), when the agent knows it. */
+    /** Height above ground and its source (`rangefinder`, `held` or `ekf`), when the agent knows it. */
     val aglM: Float? = null,
     val aglSource: String? = null,
     /** Recent FC status texts the agent relays, newest last. */
@@ -344,6 +362,8 @@ data class PilotState(
     val commandLimits: List<String> = emptyList(),
     /** The simulator's clock while the pilot follows one (the "SIM ×N" badge); null on wall time and from an older agent. */
     val simClock: SimClock? = null,
+    /** What the Land action does now; null when the pilot does not know. */
+    val landAction: LandAction? = null,
 ) {
     /** Declared to fly with no RC transmitter: the app's controls are the only way to stop the drone. */
     val noRc: Boolean get() = rcReceiver == RcReceiver.Absent

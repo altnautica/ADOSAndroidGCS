@@ -48,6 +48,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.altnautica.gcs.core.agent.fcsetup.FcSetupApi
+import com.altnautica.gcs.core.agent.fcsetup.SetupRevertState
 import com.altnautica.gcs.core.agent.fcsetup.SetupStepState
 import com.altnautica.gcs.core.agent.fcsetup.SetupWizard
 import com.altnautica.gcs.core.agent.fcsetup.SetupWizardState
@@ -405,6 +406,15 @@ private fun Snapshots(state: WizardUiState, onRevert: (String) -> Unit) {
     val snapshots = state.setup.overview?.report?.snapshots.orEmpty()
     if (snapshots.isEmpty()) return
     SectionHeader(stringResource(R.string.cfg_setup_snapshots))
+    state.setup.overview?.revert?.let { revert ->
+        val (line, color) = when (revert.state) {
+            SetupRevertState.Writing -> R.string.cfg_setup_revert_writing to AdosTheme.colors.fgSecondary
+            SetupRevertState.Restarting -> R.string.cfg_setup_revert_restarting to AdosTheme.colors.fgSecondary
+            SetupRevertState.Done -> R.string.cfg_setup_revert_done to AdosTheme.colors.statusSuccess
+            SetupRevertState.Failed -> R.string.cfg_setup_revert_failed to AdosTheme.colors.statusError
+        }
+        Text(stringResource(line), color = color)
+    }
     snapshots.forEach { snap ->
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(SetupOverview.snapshotTime(snap.ts ?: snap.file) ?: snap.ts ?: snap.file, Modifier.weight(1f), color = AdosTheme.colors.fgPrimary)

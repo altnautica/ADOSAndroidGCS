@@ -57,6 +57,8 @@ import com.altnautica.gcs.core.model.DeviceId
 import com.altnautica.gcs.feature.cockpit.skillbar.widthClassFor
 import com.altnautica.gcs.feature.cockpit.skillbar.noticeTextOf
 import com.altnautica.gcs.feature.cockpit.skillbar.reasonTextOf
+import com.altnautica.gcs.feature.cockpit.swarm.LocalSwarmStop
+import com.altnautica.gcs.feature.cockpit.swarm.rememberSwarmStop
 
 /**
  * Full-screen cockpit for [nodeId]; a ground station's cockpit flies its carried
@@ -193,7 +195,7 @@ fun CockpitRoute(
                     message = vm.specStrings.format("cockpit.no_carried.message"),
                     action = EmptyStateAction(vm.specStrings.format("cockpit.exit_cockpit"), onExit),
                 )
-                CockpitStatus.Connecting, CockpitStatus.Ready -> CockpitScreen(
+                CockpitStatus.Connecting, CockpitStatus.Ready -> CompositionLocalProvider(LocalSwarmStop provides rememberSwarmStop(vm)) { CockpitScreen(
                     vm = vm,
                     width = width,
                     connecting = status == CockpitStatus.Connecting,
@@ -201,7 +203,7 @@ fun CockpitRoute(
                     onExit = ::requestExit,
                     snackbar = { SnackbarHost(snackbar) },
                     onToast = { text -> toastScope.launch { snackbar.showSnackbar(text) } },
-                )
+                ) }
             }
 
             pendingLeave?.let { leave ->

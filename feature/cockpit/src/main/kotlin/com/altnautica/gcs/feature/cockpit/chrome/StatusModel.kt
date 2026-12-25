@@ -264,7 +264,7 @@ object StatusModel {
 /**
  * The bottom row's values (D, H, H.S, V.S, AGL); null renders as a dash, never as zero.
  * [aglTag] is null when AGL is measured above the ground (a rangefinder); otherwise it names
- * the reference the height is really from (`HOME`, `BARO`), shown beside the AGL label.
+ * the reference the height is really from (`HOME`, `HELD`), shown beside the AGL label.
  */
 @Immutable
 data class FlightValues(

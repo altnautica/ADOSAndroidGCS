@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CenterFocusStrong
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FlightLand
 import androidx.compose.material.icons.outlined.Home
@@ -80,7 +81,7 @@ internal const val FOLLOW_PROMPT_TAG = "follow-prompt"
  * video and the columns stay live. It never takes focus by itself: focus moves in on a
  * [focusRequests] emission (the controller's select) or when the operator moves it there (Tab,
  * the arrow keys). While focus is inside, [onFocusedChange] reports it (the controller then
- * navigates the prompt), a hardware keyboard runs R, P, H, L and X (bare keys only), and Back
+ * navigates the prompt), a hardware keyboard runs C, R, P, H, L and X (bare keys only), and Back
  * or any action moves focus out again. Touch targets grow with the width class and glove mode.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -183,6 +184,7 @@ private fun PromptButton(icon: ImageVector, label: String, key: Char, target: Dp
 }
 
 private val ICONS: Map<FollowPromptAction, ImageVector> = mapOf(
+    FollowPromptAction.Confirm to Icons.Outlined.Check,
     FollowPromptAction.Resume to Icons.Outlined.Search,
     FollowPromptAction.Redesignate to Icons.Outlined.CenterFocusStrong,
     FollowPromptAction.Rth to Icons.Outlined.Home,

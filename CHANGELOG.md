@@ -5,6 +5,44 @@ app's `versionName`.
 
 ## [Unreleased]
 
+- **Rover and boat sticks.** An ArduPilot rover or boat reads a centred
+  throttle stick as stopped. It was sent the range aircraft use, which drove
+  it half forward.
+
+- **Letting go of the sticks.** Turning stick control off, losing the
+  controller or closing the vehicle now takes the sticks off the vehicle at
+  once, instead of leaving it on the last frame until its own timeout. A
+  rover or boat is stopped first.
+
+- **What Land does.** On a plane, the Land button and its confirm sheet say
+  when it will fly the mission's approach, or return and circle without
+  landing.
+
+- **Confirm the subject.** When a waiting follow finds a likely match, the
+  prompt offers "This is the subject". A target is locked by its track, and
+  one that moved on says "Target moved, pick again".
+
+- **Snapshot restore.** Aircraft setup follows a parameter snapshot restore
+  until the flight controller has restarted, and says how it ended.
+
+- **Stop swarm.** While the drone is in a swarm, the cockpit's top bar has
+  "Stop swarm". One press stops the swarm on every node in reach and pauses
+  every drone, then lists each slot as stopped only once that drone is shown
+  to have stopped, or says why it is not confirmed. "Resume swarm" hands the
+  drones back.
+
+- **Swarm aircraft on the maps.** The other aircraft of the swarm draw as
+  diamonds among the tracked movers.
+
+- **Return heights.** The node's Fleet settings list the height each swarm
+  slot returns at.
+
+- **Settings stored but not applied.** When the agent stores a setting and
+  cannot apply it, the page says so with the reasons, in place of "Saved".
+
+- **Navigation source.** With the EKF parameters unread and no Navigation
+  report, a relative position reads EXT NAV, as on the other surfaces.
+
 ## [0.9.0] - 2026-11-30
 
 - **Agent contract from the agent's own definitions.** The agent client reads

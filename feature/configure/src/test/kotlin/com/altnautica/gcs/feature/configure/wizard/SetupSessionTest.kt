@@ -4,6 +4,8 @@ import com.altnautica.gcs.core.agent.fcsetup.FcSetupEvent
 import com.altnautica.gcs.core.agent.fcsetup.FcSetupOverview
 import com.altnautica.gcs.core.agent.fcsetup.RevertReply
 import com.altnautica.gcs.core.agent.fcsetup.SetupBackend
+import com.altnautica.gcs.core.agent.fcsetup.SetupRevert
+import com.altnautica.gcs.core.agent.fcsetup.SetupRevertState
 import com.altnautica.gcs.core.agent.fcsetup.SetupStep
 import com.altnautica.gcs.core.agent.fcsetup.SetupStepState
 import com.altnautica.gcs.core.agent.fcsetup.SetupWizard
@@ -37,6 +39,9 @@ class SetupSessionTest {
 
         /** The overviews after the first that fail before one succeeds. */
         var failingOverviews = 0
+
+        /** The restore the agent reports. */
+        var revert: SetupRevert? = null
         private var streams = 0
         private var overviews = 0
 
@@ -46,7 +51,7 @@ class SetupSessionTest {
                 return AgentResult.Err(AgentError.Network(java.io.IOException("unreachable")))
             }
             return AgentResult.Ok(
-                FcSetupOverview(uid = "fc", wizards = listOf(SetupWizard("ground", steps = listOf(waiting.copy(state = SetupStepState.Done))))),
+                FcSetupOverview(uid = "fc", wizards = listOf(SetupWizard("ground", steps = listOf(waiting.copy(state = SetupStepState.Done)))), revert = revert),
             )
         }
 
@@ -81,7 +86,11 @@ class SetupSessionTest {
             return AgentResult.Ok(WizardReply())
         }
 
-        override suspend fun revert(snapshot: String) = AgentResult.Ok(RevertReply())
+        override suspend fun revert(snapshot: String): AgentResult<RevertReply> {
+            calls += "revert"
+            revert = SetupRevert(SetupRevertState.Writing, snapshot)
+            return AgentResult.Ok(RevertReply(writes = 812))
+        }
     }
 
     @Test
@@ -104,6 +113,24 @@ class SetupSessionTest {
         session.action("ground", "outputs", "next")
         runCurrent()
         assertEquals(listOf("run outputs", "abort"), backend.calls)
+    }
+
+    @Test
+    fun aRestoreBlocksTheStepsUntilTheAgentReportsItsEnd() = runTest {
+        val backend = Backend(outputs)
+        val session = SetupSession(backend, backgroundScope)
+        session.open()
+        runCurrent()
+        session.revert("a.param")
+        runCurrent()
+        assertTrue(session.state.value.actionsBlocked)
+        session.runStep("ground", "outputs")
+        advanceTimeBy(5_000)
+        assertEquals(listOf("revert"), backend.calls)
+
+        backend.revert = SetupRevert(SetupRevertState.Done, "a.param")
+        advanceTimeBy(1_001)
+        assertFalse(session.state.value.actionsBlocked)
     }
 
     @Test

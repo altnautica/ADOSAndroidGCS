@@ -9,6 +9,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * What a write does, in operator words: the action picks the verb ("Restarting …", "Releasing …")
@@ -47,6 +52,9 @@ sealed interface WriteState {
      */
     data class ForceRequired(val label: WriteLabel) : WriteState
     data class Done(val label: WriteLabel) : WriteState
+
+    /** The agent stored the change and could not apply it: the value stands, and [reasons] say what refused it. */
+    data class NotApplied(val label: WriteLabel, val reasons: List<String>) : WriteState
     data class Failed(val label: WriteLabel, val error: AgentError?, val message: String?) : WriteState
 }
 
@@ -108,7 +116,10 @@ class AgentWriteRunner(private val scope: CoroutineScope) {
     }
 
     fun dismiss() {
-        if (_state.value is WriteState.Done || _state.value is WriteState.Failed) _state.value = WriteState.Idle
+        when (_state.value) {
+            is WriteState.Done, is WriteState.NotApplied, is WriteState.Failed -> _state.value = WriteState.Idle
+            WriteState.Idle, is WriteState.Running, is WriteState.ForceRequired -> Unit
+        }
     }
 
     private fun execute(p: Pending, force: Boolean) {
@@ -122,7 +133,7 @@ class AgentWriteRunner(private val scope: CoroutineScope) {
                     } else {
                         pending = null
                         p.onDone()
-                        WriteState.Done(p.label)
+                        notApplied(r.value)?.let { WriteState.NotApplied(p.label, it) } ?: WriteState.Done(p.label)
                     }
                 }
                 is AgentResult.Err -> {
@@ -141,14 +152,29 @@ class AgentWriteRunner(private val scope: CoroutineScope) {
     companion object {
         /**
          * Some agent writes answer 200 with a refusal in the body: config
-         * writes (`{"error": "Key not found: …"}`) and service restarts
-         * (`{"status": "error", "message": …}`).
+         * writes (`{"error": "Key not found: …"}`, or `{"persisted": false,
+         * "persist_error": …}` when the file could not be written) and service
+         * restarts (`{"status": "error", "message": …}`).
          */
         fun bodyError(body: Any?): String? {
-            val obj = body as? kotlinx.serialization.json.JsonObject ?: return null
+            val obj = body as? JsonObject ?: return null
             obj.str("error")?.let { return it }
+            if (obj.flag("persisted") == false) return obj.str("persist_error") ?: "persisted: false"
             if (obj.str("status") == "error") return obj.str("message") ?: "error"
             return null
         }
+
+        /**
+         * Why a stored config write did not take effect (`{"applied": false,
+         * "side_effect_failures": […]}`); null when it did. Empty when the
+         * agent gave no reason.
+         */
+        fun notApplied(body: Any?): List<String>? {
+            val obj = body as? JsonObject ?: return null
+            if (obj.flag("applied") != false) return null
+            return (obj["side_effect_failures"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+        }
+
+        private fun JsonObject.flag(key: String): Boolean? = (this[key] as? JsonPrimitive)?.booleanOrNull
     }
 }

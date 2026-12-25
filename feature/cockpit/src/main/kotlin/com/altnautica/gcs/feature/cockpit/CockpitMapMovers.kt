@@ -67,4 +67,5 @@ private fun MoverKind.mapKind(): MapMoverKind = when (this) {
     MoverKind.Person -> MapMoverKind.Person
     MoverKind.Vehicle -> MapMoverKind.Vehicle
     MoverKind.Unknown -> MapMoverKind.Unknown
+    MoverKind.Aircraft -> MapMoverKind.Aircraft
 }

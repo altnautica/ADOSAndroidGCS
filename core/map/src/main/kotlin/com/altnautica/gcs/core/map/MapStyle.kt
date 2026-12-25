@@ -33,6 +33,7 @@ data class MapPalette(
     val moverPerson: Int,
     val moverVehicle: Int,
     val moverUnknown: Int,
+    val moverAircraft: Int,
 )
 
 /** MapLibre style documents for the basemaps, plus the overlay sources and layers. */
@@ -250,6 +251,7 @@ internal object MapGeoJson {
             MapMoverKind.Person -> palette.moverPerson
             MapMoverKind.Vehicle -> palette.moverVehicle
             MapMoverKind.Unknown -> palette.moverUnknown
+            MapMoverKind.Aircraft -> palette.moverAircraft
         }
         if (!m.stale) return argb
         val a = ((argb ushr 24) and 0xFF) * MOVER_STALE_ALPHA_PCT / 100

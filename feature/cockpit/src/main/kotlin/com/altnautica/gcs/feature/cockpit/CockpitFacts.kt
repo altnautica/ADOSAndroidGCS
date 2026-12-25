@@ -114,10 +114,8 @@ internal class CockpitFacts(
         val fromPilot = pilot.value?.takeIf { isPilotFresh(it.receivedAtMs, clock.nowMs()) && it.aglM != null }
         val (agl, tag) = when {
             v == FlightValues.Empty -> null to null
-            // The pilot's height is measured only from a rangefinder, else it is the EKF height
-            // above home; the follow kind's is measured unless it is the barometer's.
-            fromPilot != null -> fromPilot.aglM to strings.aglMark(home = fromPilot.aglSource != "rangefinder")
-            follow != null -> follow.aglM to strings.aglMark(baro = follow.aglSource == "baro")
+            fromPilot != null -> fromPilot.aglM to strings.aglMark(fromPilot.aglSource)
+            follow != null -> follow.aglM to strings.aglMark(follow.aglSource)
             else -> null to null
         }
         if (agl == v.aglM && tag == v.aglTag) v else v.copy(aglM = agl, aglTag = tag)

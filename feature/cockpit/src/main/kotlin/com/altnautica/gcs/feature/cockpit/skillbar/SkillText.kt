@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import com.altnautica.gcs.core.model.LandAction
 import com.altnautica.gcs.core.model.Skill
 import com.altnautica.gcs.core.skills.SkillNotice
 import com.altnautica.gcs.core.skills.SkillReason
@@ -167,6 +168,16 @@ fun noticeTextOf(strings: SetupStringsSpec, notice: SkillNotice): String {
 @Composable
 fun reasonText(reasonKey: String): String =
     reasonTextOf(LocalCockpitStrings.current, reasonKey)
+
+/**
+ * What Land reads where it does not land in place: a plane that will fly its mission's approach,
+ * or return and circle. Null where "Land" is the truth, or the pilot does not say.
+ */
+fun landActionKey(action: LandAction?): String? = when (action) {
+    LandAction.LandingSequence -> "pilot.land_action.landing_sequence"
+    LandAction.ReturnCircle -> "pilot.land_action.return_circle"
+    LandAction.Land, null -> null
+}
 
 @Composable
 fun confirmTitle(key: String, fallback: String): String = CONFIRM_TITLES[key]?.let { specText(it) } ?: fallback

@@ -228,7 +228,9 @@ private fun ConfirmLayer(vm: CockpitViewModel, layerTop: State<Float>) {
     val inset = LocalOverlayTopInset.current - with(LocalDensity.current) { layerTop.value.toDp() }
     Box(Modifier.fillMaxSize().zIndex(Z.SHEETS)) {
         CompositionLocalProvider(LocalOverlayHost provides null, LocalOverlayTopInset provides inset.coerceAtLeast(0.dp)) {
-            ConfirmHost(confirm, vm.confirm)
+            val pilot = vm.freshPilotState.collectAsStateWithLifecycle()
+            val landAction by remember { derivedStateOf { pilot.value?.landAction } }
+            ConfirmHost(confirm, vm.confirm, landAction)
         }
     }
 }

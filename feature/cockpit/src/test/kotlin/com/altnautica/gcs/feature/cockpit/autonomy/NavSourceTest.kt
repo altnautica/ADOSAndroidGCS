@@ -65,6 +65,19 @@ class NavSourceTest {
     }
 
     @Test
+    fun `unknown params without a Navigation report follow the EKF flags`() {
+        // A relative position with no GPS fix behind it comes from another companion's pose.
+        val relative = NavSource.resolve(inputs(2 + 8))
+        assertEquals("EXT NAV", text.navLabel(relative))
+        assertEquals("GOOD", text.quality(relative.quality!!))
+        assertEquals("GPS 3D·9", text.navLabel(NavSource.resolve(inputs(2 + 8 + 16, fix = 3, sats = 9, hdop = 1f))))
+        assertEquals("FLOW", text.navLabel(NavSource.resolve(inputs(2))))
+        val absoluteOnly = NavSource.resolve(inputs(16))
+        assertEquals("FLOW", text.navLabel(absoluteOnly))
+        assertEquals(NavTone.Crit, absoluteOnly.tone)
+    }
+
+    @Test
     fun `N6 stale EKF report reads NAV dash`() {
         val chip = NavSource.resolve(inputs(2 + 16, age = 2_500))
         assertEquals("NAV —", text.navLabel(chip))

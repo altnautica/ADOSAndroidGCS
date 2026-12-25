@@ -132,7 +132,7 @@ class AgentPageViewModel @AssistedInject constructor(
             is ConfigValueCodec.Parsed.Invalid -> _state.update { it.copy(fieldErrors = it.fieldErrors + (key to parsed.reason)) }
             is ConfigValueCodec.Parsed.Ok -> {
                 _state.update { it.copy(fieldErrors = it.fieldErrors - key) }
-                writes.run(label = WriteLabel(WriteAction.Setting, leaf.title), onDone = ::reloadConfigQuietly) { force ->
+                writes.run(label = WriteLabel(WriteAction.Setting, if (key in FIELD_TITLES) key else leaf.title), onDone = ::reloadConfigQuietly) { force ->
                     val client = clients.clientFor(node()) ?: return@run AgentResult.Err(NO_AGENT_LINK)
                     client.putConfig(key, parsed.value, force)
                 }

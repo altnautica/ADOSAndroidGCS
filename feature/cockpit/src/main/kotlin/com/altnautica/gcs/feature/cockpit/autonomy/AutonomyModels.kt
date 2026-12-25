@@ -82,7 +82,7 @@ data class SearchArea(val centerNe: Pair<Float, Float>, val semiMajorM: Float, v
 /** What hides the subject from the vantage point: `narrow` (a trunk, a column) or `wide` (a wall, a corner). */
 data class Occluder(val ne: Pair<Float, Float>, val kind: String)
 
-/** Follow-me's prediction of the target box in one camera (frame px). */
+/** A box follow-me names in one camera (frame px): the predicted target, or a likely match. */
 data class PredictedBox(val cameraId: String, val frameW: Float, val frameH: Float, val box: Box)
 
 /** Range cue kinds follow-me fuses. */
@@ -98,7 +98,7 @@ data class FollowState(
     val rangeCues: Set<RangeCue>,
     val targetSpeedMps: Float?,
     val aglM: Float?,
-    /** `rng` or `baro`; null when unreported. */
+    /** `rangefinder`, `held` or `ekf`; null when unreported. */
     val aglSource: String?,
     /** `strict` or `smart`; null when unreported. */
     val reacquireMode: String?,
@@ -140,6 +140,10 @@ data class FollowState(
     val heightReason: String? = null,
     /** The subject estimate flown on: `vision`, `beacon` (the operator's phone alone) or `predicted`; null on the follow's own. */
     val subjectSource: String? = null,
+    /** The likely match a waiting follow asks the operator to confirm (`confirm-subject`), else null. */
+    val candidateTrackId: Int? = null,
+    /** The candidate's box in the newest batch; null once it left the frame. */
+    val candidate: PredictedBox? = null,
 )
 
 /** A follow event from the navigation stream, stamped with the local receive time. */

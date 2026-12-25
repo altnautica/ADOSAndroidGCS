@@ -35,7 +35,7 @@ class FollowLeafClearanceTest {
 
     private val follow = FollowState(
         phase = FollowPhase.Following, trackId = 12, confidence = 0.8f, rangeM = 10.2f, rangeSigmaM = 0.3f,
-        rangeCues = emptySet(), targetSpeedMps = 1.2f, aglM = 4f, aglSource = "rng", reacquireMode = null,
+        rangeCues = emptySet(), targetSpeedMps = 1.2f, aglM = 4f, aglSource = "rangefinder", reacquireMode = null,
         reacquireRemainingS = null, pipelineLatencyMs = null, holdReason = null, bearingDeg = 10f, depressionDeg = 20f,
         targetNed = null, targetVelNed = null, predicted = null, heightSetpointM = 6f,
     )

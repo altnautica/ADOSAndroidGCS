@@ -17,7 +17,7 @@ class AutonomyParseTest {
     fun `follow frame carries phase, range, cues and prediction`() {
         val text = """{"kind":"follow","ts_ms":1,"data":{"phase":"predicting","track_id":12,"range_m":10.2,"range_sigma_m":0.3,
             "range_cues":[{"kind":"ground","range_m":10.1,"sigma_m":0.4},{"kind":"lidar","range_m":10.0,"sigma_m":0.05}],
-            "agl_m":4.1,"agl_source":"rng","reacquire_mode":"smart","reacquire_remaining_s":18.4,"bearing_deg":64,
+            "agl_m":4.1,"agl_source":"rangefinder","reacquire_mode":"smart","reacquire_remaining_s":18.4,"bearing_deg":64,
             "target_ned":[5.5,1.5],"predicted_bbox":{"camera_id":"main","frame_w":1280,"frame_h":720,"x":600,"y":300,"w":40,"h":98}}}"""
         val f = (AutonomyParse.navFrame(text, 5) as NavFrame.Follow).follow
         assertEquals("Predicting", f.phase.toString())

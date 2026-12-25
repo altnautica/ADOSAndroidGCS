@@ -66,6 +66,8 @@
     <!-- Writes -->
     <string name="node_write_running">Saving %1$s…</string>
     <string name="node_write_done">Saved %1$s</string>
+    <string name="node_write_not_applied">%1$s: stored, but the agent could not apply it</string>
+    <string name="node_write_not_applied_why">%1$s: stored, but the agent could not apply it: %2$s</string>
     <string name="node_write_failed">The node refused the change.</string>
     <string name="node_write_failed_code">The node answered with error %1$d.</string>
     <string name="node_write_failed_label">%1$s: %2$s</string>
@@ -183,6 +185,9 @@
     <string name="agent_section_radio">Radio link</string>
     <string name="agent_section_networking">Networking</string>
     <string name="agent_section_fleet">Fleet</string>
+    <string name="agent_field_return_base">First return height (m)</string>
+    <string name="agent_field_return_step">Return height step per slot (m)</string>
+    <string name="agent_field_return_max">Highest return height (m)</string>
     <string name="agent_section_video">Video &amp; vision</string>
     <string name="agent_section_remote_access">Remote access</string>
     <string name="agent_section_system">System</string>

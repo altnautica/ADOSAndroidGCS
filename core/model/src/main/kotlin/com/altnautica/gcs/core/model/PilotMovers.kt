@@ -9,7 +9,10 @@ enum class MoverKind(val wire: String) {
     Vehicle("vehicle"),
 
     /** Something the obstacle sensors see move without a camera class: kept clear as a person is. */
-    Unknown("unknown");
+    Unknown("unknown"),
+
+    /** Another aircraft of the swarm. */
+    Aircraft("aircraft");
 
     companion object {
         /** The kind of [wire]; a kind this build does not know reads as [Unknown]. */
@@ -23,11 +26,14 @@ enum class MoverSource(val wire: String) {
     Vision("vision"),
 
     /** A small cluster of obstacle returns seen moving. */
-    Scan("scan");
+    Scan("scan"),
+
+    /** A swarm neighbour's own beacon. */
+    Swarm("swarm");
 
     companion object {
-        /** The source of [wire]; anything but `vision` reads as [Scan]. */
-        fun of(wire: String?): MoverSource = if (wire == Vision.wire) Vision else Scan
+        /** The source of [wire]; a source this build does not know reads as [Scan]. */
+        fun of(wire: String?): MoverSource = entries.firstOrNull { it.wire == wire } ?: Scan
     }
 }
 

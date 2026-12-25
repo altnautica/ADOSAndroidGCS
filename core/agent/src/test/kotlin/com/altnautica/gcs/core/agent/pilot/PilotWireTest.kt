@@ -18,6 +18,7 @@ import com.altnautica.gcs.core.model.PilotInput
 import com.altnautica.gcs.core.model.PilotOwner
 import com.altnautica.gcs.core.model.PilotProfile
 import com.altnautica.gcs.core.model.PilotSkillRef
+import com.altnautica.gcs.core.model.LandAction
 import com.altnautica.gcs.core.model.PilotVehicleClass
 import com.altnautica.gcs.core.model.ReadinessSeverity
 import com.altnautica.gcs.core.model.PlaceClass
@@ -95,6 +96,17 @@ class PilotWireTest {
         assertEquals(1_793_960_003_000L, b.untilMs)
         assertNull(s.rthCountdownS)
         assertEquals(42L, s.receivedAtMs)
+    }
+
+    @Test
+    fun `a surface vehicle and what Land does are read as sent`() {
+        fun parse(vararg f: Pair<String, String>) = checkNotNull(PilotWire.parseState(JsonObject(data - "land_action" + f.associate { (k, v) -> k to JsonPrimitive(v) }), 0L))
+        val boat = parse("vehicle_class" to "surface", "control_mode" to "fc_manual")
+        assertEquals(PilotVehicleClass.Surface, boat.vehicleClass)
+        assertNull(boat.landAction)
+        assertEquals(LandAction.Land, parse("land_action" to "land").landAction)
+        assertEquals(LandAction.LandingSequence, parse("land_action" to "landing_sequence").landAction)
+        assertEquals(LandAction.ReturnCircle, parse("land_action" to "return_circle").landAction)
     }
 
     @Test

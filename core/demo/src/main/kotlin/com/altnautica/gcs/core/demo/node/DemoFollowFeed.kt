@@ -190,7 +190,7 @@ internal class DemoFollowFeed {
         }
         put("target_speed_mps", 1.4)
         put("agl_m", aglM)
-        put("agl_source", "rng")
+        put("agl_source", "rangefinder")
         // The agent's prediction carries the subject while the camera lost it.
         put("subject_source", when (phase) {
             "predicting" -> JsonPrimitive("predicted")

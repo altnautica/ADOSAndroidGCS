@@ -261,23 +261,6 @@ fun takeoffAltitude(args: Map<String, Any?>): Float {
     }
 }
 
-/** Firmware modes that hold position, best first, for the vehicle class. */
-private fun holdCandidates(cls: VehicleClass): List<String> = when (cls) {
-    VehicleClass.Multirotor, VehicleClass.Unknown -> listOf("BRAKE", "LOITER", "POSHOLD")
-    VehicleClass.FixedWing -> listOf("LOITER")
-    VehicleClass.Vtol -> listOf("QLOITER", "QHOVER", "LOITER")
-    VehicleClass.Rover -> listOf("HOLD", "LOITER")
-    VehicleClass.Sub -> listOf("POSHOLD")
-}
-
-/** The advertised mode that holds this vehicle where it is, or null when it has none. */
-internal fun holdMode(ctx: SkillContext): FlightMode? {
-    val modes = ctxModes(ctx)
-    return holdCandidates(ctx.vehicleClass()).firstNotNullOfOrNull { wanted ->
-        modes.firstOrNull { it.name.equals(wanted, ignoreCase = true) }
-    }
-}
-
 private fun armRequirementOf(spec: SpecArmRequirement): ArmRequirement = when (spec) {
     SpecArmRequirement.Any, SpecArmRequirement.DisarmedOrLanded -> ArmRequirement.Any
     SpecArmRequirement.Armed, SpecArmRequirement.ArmedLanded -> ArmRequirement.Armed
@@ -464,7 +447,7 @@ class TableBuiltinSkill(val spec: BuiltinSpec) : BuiltinSkill(
     /** A running mission pauses in place; anything else brakes into the vehicle's hold mode. */
     private suspend fun pause(ctx: SkillContext): CommandResult {
         if (ctx.pilot?.mission?.state == MissionState.Active) return send(ctx, VehicleCommand.PauseMission)
-        val hold = holdMode(ctx) ?: return send(ctx, VehicleCommand.PauseMission)
+        val hold = holdMode(ctxModes(ctx), ctx.vehicleClass()) ?: return send(ctx, VehicleCommand.PauseMission)
         return send(ctx, VehicleCommand.SetMode(hold))
     }
 

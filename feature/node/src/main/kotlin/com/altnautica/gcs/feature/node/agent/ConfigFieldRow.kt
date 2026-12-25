@@ -40,6 +40,18 @@ fun ConfigFieldRow(
     onCommit: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    Field(FIELD_TITLES[leaf.key]?.let { leaf.copy(title = stringResource(it)) } ?: leaf, value, error, enabled, onCommit, modifier)
+}
+
+@Composable
+private fun Field(
+    leaf: ConfigNode.Leaf,
+    value: JsonElement?,
+    error: ConfigValueCodec.Reason?,
+    enabled: Boolean,
+    onCommit: (String) -> Unit,
+    modifier: Modifier,
+) {
     when (val type = leaf.type) {
         FieldType.Bool -> SwitchSettingRow(
             title = leaf.title,

@@ -92,4 +92,28 @@
     <string name="vision_badge_turn_off">Turn off</string>
     <string name="vision_badge_close_view">Close Vision view</string>
     <string name="vision_badge_set_up">Set up</string>
+
+    <!-- Swarm stop -->
+    <string name="swarm_stop_button">Stop swarm</string>
+    <string name="swarm_stop_details">Swarm stop results</string>
+    <string name="swarm_stop_title">Swarm stop</string>
+    <string name="swarm_stop_summary">%1$d of %2$d slots confirmed stopped</string>
+    <string name="swarm_stop_not_on_air">No node put the stop on the swarm radio. Only drones reached directly were told.</string>
+    <string name="swarm_stop_slot">Slot %1$d</string>
+    <string name="swarm_stop_this_drone">Slot %1$d · this drone</string>
+    <string name="swarm_stop_state_confirmed">Stopped</string>
+    <string name="swarm_stop_state_waiting">Checking</string>
+    <string name="swarm_stop_state_not_confirmed">Not confirmed</string>
+    <string name="swarm_stop_reason_silent">Nothing heard from this drone.</string>
+    <string name="swarm_stop_reason_not_latched">This drone is heard but has not taken the stop.</string>
+    <string name="swarm_stop_reason_resumed">The swarm was resumed after this stop.</string>
+    <string name="swarm_stop_reason_pause_failed">The swarm no longer moves it, but Pause was refused: %1$s</string>
+    <string name="swarm_stop_reason_pause_no_answer">The swarm no longer moves it, but Pause got no answer.</string>
+    <string name="swarm_stop_reason_pause_not_sent">The swarm no longer moves it. No Pause was sent to it from here.</string>
+    <string name="swarm_stop_resume">Resume swarm</string>
+    <string name="swarm_stop_resume_title">Resume the swarm?</string>
+    <string name="swarm_stop_resume_body">The swarm may move every drone again. This clears the stop and hands the drones back.</string>
+    <string name="swarm_stop_resumed">Swarm resumed. %1$d of %2$d drones handed back.</string>
+    <string name="swarm_stop_resume_failed">The stop is still in force: %1$s</string>
+    <string name="swarm_stop_no_path">no command path</string>
 </resources>

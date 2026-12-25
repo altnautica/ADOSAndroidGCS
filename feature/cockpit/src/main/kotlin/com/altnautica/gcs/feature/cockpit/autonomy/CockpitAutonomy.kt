@@ -47,10 +47,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 /** Minimap frame: the tile map, or the local north/east frame. */
 enum class MinimapFrame { Map, Local }
@@ -338,21 +336,23 @@ internal class CockpitAutonomy(
         lockDetection(d, cameraId)
     }
 
+    /**
+     * Locks the likely match a waiting follow asks about, on its own track only. Its newest
+     * detection says where it is now; the follow's own box does while the batch lacks it.
+     */
+    fun confirmCandidate() {
+        val f = feed.follow.value?.value ?: return
+        val seen = f.candidate ?: return
+        val track = f.candidateTrackId ?: return
+        val live = feed.batches.value[seen.cameraId]?.items?.firstOrNull { it.trackId == track }
+        lockDetection(live ?: Detection(seen.box, classLabel = "", confidence = 0f, trackId = track, lockState = null), seen.cameraId)
+    }
+
     private fun lockDetection(d: Detection, cameraId: String) {
         scope.launch {
-            val body = buildJsonObject {
-                put("camera_id", cameraId)
-                put("bbox", buildJsonObject {
-                    put("x", d.box.x)
-                    put("y", d.box.y)
-                    put("width", d.box.w)
-                    put("height", d.box.h)
-                })
-                put("class_label", d.classLabel)
-                put("confidence", d.confidence)
-            }
-            if (designate(body)) _designation.value = Designation(cameraId, d.trackId, d.box.takeIf { d.trackId == null })
-            else events.tryEmit(CockpitEvent.TargetRefused(REASON_REFUSED))
+            val refused = designate(designateBody(d, cameraId))
+            if (refused == null) _designation.value = Designation(cameraId, d.trackId, d.box.takeIf { d.trackId == null })
+            else events.tryEmit(CockpitEvent.TargetRefused(refused))
         }
     }
 
@@ -361,15 +361,11 @@ internal class CockpitAutonomy(
         _designation.value = null
     }
 
-    private suspend fun designate(body: kotlinx.serialization.json.JsonObject): Boolean {
-        val id = node.value ?: return false
+    /** Null once the agent took the designation, else the reason key of its refusal. */
+    private suspend fun designate(body: JsonObject): String? {
+        val id = node.value ?: return REASON_REFUSED
         val local = feed.local(id)
-        if (local != null) {
-            val r = (local as? AutonomyControlApi)?.designate(body) as? AgentResult.Ok ?: return false
-            return (r.value as? kotlinx.serialization.json.JsonObject)?.get("designated")?.let { (it as? JsonPrimitive)?.booleanOrNull } == true
-        }
-        val r = repository.api(id)?.designate(body) as? ApiResult.Ok ?: return false
-        return (r.value as? kotlinx.serialization.json.JsonObject)?.get("designated")?.let { (it as? JsonPrimitive)?.booleanOrNull } == true
+        return if (local != null) localRefusal((local as? AutonomyControlApi)?.designate(body)) else nodeRefusal(repository.api(id)?.designate(body))
     }
 
     // ---- Follow-me settings (re-acquire mode, when unsure, predictive search) ---------

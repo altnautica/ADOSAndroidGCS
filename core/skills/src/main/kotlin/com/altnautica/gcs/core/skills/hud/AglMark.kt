@@ -3,12 +3,12 @@ package com.altnautica.gcs.core.skills.hud
 import com.altnautica.gcs.core.skills.spec.SetupStringsSpec
 
 /**
- * The mark beside a bottom-row AGL that is not a ground measurement: `agl.source.home` for the
- * pilot's EKF height above home, `agl.source.baro` for the follow kind's barometer; null for a
- * measured height.
+ * The mark beside a bottom-row AGL that is not a ground measurement of this moment, from its
+ * `agl_source`: `agl.source.held` over the last measured ground, `agl.source.ekf` for the height
+ * above home (also for a source this build does not know); null for a rangefinder height.
  */
-fun SetupStringsSpec.aglMark(home: Boolean = false, baro: Boolean = false): String? = when {
-    home -> SpecText(this).text("agl.source.home")
-    baro -> SpecText(this).text("agl.source.baro")
-    else -> null
+fun SetupStringsSpec.aglMark(source: String?): String? = when (source) {
+    "rangefinder" -> null
+    "held" -> SpecText(this).text("agl.source.held")
+    else -> SpecText(this).text("agl.source.ekf")
 }

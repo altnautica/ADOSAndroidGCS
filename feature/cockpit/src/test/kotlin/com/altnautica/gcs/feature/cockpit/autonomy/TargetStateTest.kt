@@ -55,6 +55,14 @@ class TargetStateTest {
     }
 
     @Test
+    fun `the match a waiting follow asks about is marked uncertain, no other track`() {
+        val asking = follow(FollowPhase.HoldingAwaitOperator, hold = "confirm-subject")
+            .copy(candidateTrackId = 14, candidate = PredictedBox("main", 1280f, 720f, box12))
+        val items = resolve(batch(det(14, 0.8f), det(15, 0.8f, b = Box(100f, 280f, 60f, 150f))), f = asking)
+        assertEquals(setOf(14), items.filter { TargetModifier.Uncertain in it.modifiers }.map { it.trackId }.toSet())
+    }
+
+    @Test
     fun `T2 low-confidence candidate is not drawn`() {
         assertTrue(resolve(batch(det(null, 0.30f))).isEmpty())
     }

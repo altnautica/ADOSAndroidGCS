@@ -362,8 +362,8 @@ class CockpitViewModelTest {
     }
 
     @Test
-    fun `a pilot AGL not from a rangefinder reads the spec HOME mark, a rangefinder none`() = runTest(dispatcher) {
-        for ((source, mark) in listOf("baro" to "HOME", "rangefinder" to null)) {
+    fun `a pilot AGL not from a rangefinder reads its spec mark, a rangefinder none`() = runTest(dispatcher) {
+        for ((source, mark) in listOf("ekf" to "HOME", "held" to "HELD", "rangefinder" to null)) {
             val vehicle = FakeVehicle()
             vehicle.beat(armed = true, now = testScheduler.currentTime)
             vehicle.telemetry.position.value = PositionFix(47.0, 8.0, 412f, 12f, 0f, 0f, 0f, testScheduler.currentTime)
@@ -384,7 +384,7 @@ class CockpitViewModelTest {
         vehicle.beat(armed = true, now = testScheduler.currentTime)
         // The last position is a little older than the last pilot frame, as on a real link drop.
         vehicle.telemetry.position.value = PositionFix(47.0, 8.0, 412f, 12f, 0f, 0f, 0f, testScheduler.currentTime - 400)
-        val data = """{"owner":"pilot","armed":true,"landed":false,"agl_m":12.0,"agl_source":"home"}"""
+        val data = """{"owner":"pilot","armed":true,"landed":false,"agl_m":12.0,"agl_source":"ekf"}"""
         val vm = vm(listOf(node("drone-1")), vehicle, localApis = pilotAgent(data))
         backgroundScope.launch { vm.flightValues.collect {} }
         advanceTimeBy(600)

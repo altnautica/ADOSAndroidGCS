@@ -33,7 +33,7 @@ import com.altnautica.gcs.core.designsystem.tokens.AdosSpacing
 /**
  * How the minimaps draw the pilot's tracked movers, the same as every surface: a marker shaped
  * and coloured by kind (a person a disc in the avoiding hue, a vehicle a square in the blocked
- * hue, anything else a triangle in the stale grey), a velocity arrow over [ARROW_S] seconds of
+ * hue, an aircraft of the swarm a diamond in the swarm hue, anything else a triangle in the stale grey), a velocity arrow over [ARROW_S] seconds of
  * travel, a ring at the one-sigma uncertainty, all faded while the mover has not been measured
  * for over a second; and the line "Movers: 3 · nearest person 7.4 m".
  */
@@ -112,6 +112,7 @@ internal class MoverPainter {
         MoverKind.Person -> AdosCockpitColors.StateAvoiding
         MoverKind.Vehicle -> AdosCockpitColors.StateBlocked
         MoverKind.Unknown -> AdosCockpitColors.StateStale
+        MoverKind.Aircraft -> AdosCockpitColors.StateSwarm
     }
 
     /** Draws [m] at screen point [p] on a north-up map at [pxPerM]. */
@@ -146,6 +147,13 @@ internal class MoverPainter {
             MoverKind.Unknown -> {
                 path.rewind()
                 path.moveTo(p.x, p.y - s * 1.2f); path.lineTo(p.x + s, p.y + s * 0.8f); path.lineTo(p.x - s, p.y + s * 0.8f); path.close()
+                drawPath(path, AdosHudTarget.OutlineColor, alpha = a, style = outline)
+                drawPath(path, colour, alpha = a)
+            }
+            MoverKind.Aircraft -> {
+                val r = s * 1.2f
+                path.rewind()
+                path.moveTo(p.x, p.y - r); path.lineTo(p.x + r, p.y); path.lineTo(p.x, p.y + r); path.lineTo(p.x - r, p.y); path.close()
                 drawPath(path, AdosHudTarget.OutlineColor, alpha = a, style = outline)
                 drawPath(path, colour, alpha = a)
             }

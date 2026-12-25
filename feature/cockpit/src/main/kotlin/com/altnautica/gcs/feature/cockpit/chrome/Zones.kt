@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -104,7 +105,8 @@ fun RoundButton(
                     Text(
                         shortLabel,
                         style = c.labelText.copy(color = c.text, fontSize = c.labelText.fontSize * 0.85f),
-                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
                         modifier = Modifier.testTag("$tag-label"),
                     )
                 }

@@ -85,4 +85,11 @@ class MinimapMoversTest {
         assertEquals(0, mapMovers(listOf(mover()), null, LocalPosition(0f, 0f, 0f, 0f, 0f, 0f, 0L)).size)
         assertEquals(0, mapMovers(listOf(mover()), GeoPoint(52.0, 4.0), null).size)
     }
+
+    @Test
+    fun `a swarm aircraft keeps its kind on the map and never counts as the nearest person`() {
+        val local = LocalPosition(4f, -2f, -15f, 0f, 0f, 0f, 0L)
+        assertEquals(MapMoverKind.Aircraft, mapMovers(listOf(mover(kind = MoverKind.Aircraft)), GeoPoint(52.0, 4.0), local).single().kind)
+        assertNull(MinimapMovers.nearestPersonM(listOf(mover(kind = MoverKind.Aircraft)), 0f, 0f))
+    }
 }

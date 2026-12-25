@@ -9,6 +9,7 @@ import com.altnautica.gcs.core.model.GoalKind
 import com.altnautica.gcs.core.model.HandoverGate
 import com.altnautica.gcs.core.model.InputSession
 import com.altnautica.gcs.core.model.LaunchSequence
+import com.altnautica.gcs.core.model.LandAction
 import com.altnautica.gcs.core.model.LaunchStep
 import com.altnautica.gcs.core.model.Liftoff
 import com.altnautica.gcs.core.model.LiftoffPhase
@@ -261,6 +262,8 @@ object PilotWire {
             simClock = (data["clock"] as? JsonObject)
                 ?.takeIf { it.str("source") == "sim" }
                 ?.let { SimClock(it.double("speed")) },
+            // Left out while the FC is unheard and on a vehicle the pilot does not fly.
+            landAction = LandAction.of(data.str("land_action")),
         )
     }
 

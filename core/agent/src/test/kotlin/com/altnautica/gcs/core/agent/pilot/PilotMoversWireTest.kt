@@ -37,6 +37,18 @@ class PilotMoversWireTest {
     }
 
     @Test
+    fun `a swarm neighbour is an aircraft heard from the swarm, and an unknown source reads as scan`() {
+        val s = state(
+            """{"owner":"pilot","movers":[
+              {"id":1000002,"kind":"aircraft","source":"swarm","ne":[9,0],"vel_ne":[-2,0],"sigma_m":0.4,"age_ms":350},
+              {"id":7,"kind":"person","source":"lidar","ne":[1,0],"vel_ne":[0,0],"sigma_m":0.4,"age_ms":0}
+            ]}""",
+        )
+        assertEquals(TrackedMover(1000002, MoverKind.Aircraft, MoverSource.Swarm, 9f, 0f, -2f, 0f, 0.4f, 350), s.movers[0])
+        assertEquals(MoverSource.Scan, s.movers[1].source)
+    }
+
+    @Test
     fun `an older agent's frame, with no movers, tracks none`() {
         assertEquals(emptyList<TrackedMover>(), state("""{"owner":"pilot"}""").movers)
         assertEquals(emptyList<TrackedMover>(), state("""{"owner":"pilot","movers":null}""").movers)

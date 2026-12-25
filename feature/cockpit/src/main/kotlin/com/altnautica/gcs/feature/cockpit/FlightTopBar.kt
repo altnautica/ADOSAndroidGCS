@@ -49,6 +49,9 @@ import com.altnautica.gcs.feature.cockpit.flow.LocalCockpitStrings
 import com.altnautica.gcs.feature.cockpit.flow.specText
 import com.altnautica.gcs.feature.cockpit.hud.layers.LayerLevelButton
 import com.altnautica.gcs.feature.cockpit.skillbar.WidthClass
+import com.altnautica.gcs.feature.cockpit.skillbar.isWide
+import com.altnautica.gcs.feature.cockpit.swarm.LocalSwarmStop
+import com.altnautica.gcs.feature.cockpit.swarm.SwarmStopButton
 import com.altnautica.gcs.feature.cockpit.tips.tipAnchor
 
 /** The flight screen's top bar and its Menu (the items the top bar had no room for, then the spec's `menu.order`). */
@@ -111,6 +114,7 @@ internal fun FlightTopBar(
         navSource = { NavChipSlot(vm, width) },
         controller = { ControllerCell(band.stick, vm::toggleStickControl) },
         layers = { LayerLevelButton(vm.autonomy.layers, Modifier.tipAnchor("layer_button")) },
+        swarm = { LocalSwarmStop.current?.let { SwarmStopButton(it, compact = !width.isWide()) } },
         menu = { MenuButton(onClick = { menu.expanded = true }, modifier = Modifier.adosMenuAnchor(menu)) },
         stop = { StopButton(onClick = { vm.activate(BuiltinIds.KILL) }, modifier = Modifier.tipAnchor("stop")) },
     )

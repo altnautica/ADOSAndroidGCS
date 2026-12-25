@@ -99,8 +99,8 @@ class FcSetupApiTest {
         api.abort("air")
         assertEquals("/api/v1/fc-setup/air/abort", server.takeRequest().url.encodedPath)
 
-        respond(200, """{"ok":true,"restored":812}""")
-        assertEquals(812, api.revert("a.param").getOrNull()!!.restored)
+        respond(200, """{"ok":true,"writes":812}""")
+        assertEquals(812, api.revert("a.param").getOrNull()!!.writes)
         val revert = server.takeRequest()
         assertEquals("/api/v1/fc-setup/revert", revert.url.encodedPath)
         assertEquals("""{"snapshot":"a.param"}""", revert.body!!.utf8())

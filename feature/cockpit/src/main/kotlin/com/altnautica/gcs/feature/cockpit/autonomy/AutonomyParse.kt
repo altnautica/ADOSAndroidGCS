@@ -147,18 +147,19 @@ internal object AutonomyParse {
         return Occluder(pair(o["ne"]) ?: return null, kind)
     }
 
+    private fun cameraBox(e: JsonElement?): PredictedBox? {
+        val p = e.obj() ?: return null
+        return PredictedBox(
+            p["camera_id"].str() ?: return null,
+            p["frame_w"].f() ?: return null,
+            p["frame_h"].f() ?: return null,
+            Box(p["x"].f() ?: return null, p["y"].f() ?: return null, p["w"].f() ?: return null, p["h"].f() ?: return null),
+        )
+    }
+
     /** A frame with no phase [FollowPhase.of] knows is dropped. */
     fun follow(o: JsonObject): FollowState? {
         val phase = FollowPhase.of(o["phase"].str()) ?: return null
-        val predicted = o["predicted_bbox"].obj()?.let { p ->
-            val cam = p["camera_id"].str() ?: return@let null
-            PredictedBox(
-                cam,
-                p["frame_w"].f() ?: return@let null,
-                p["frame_h"].f() ?: return@let null,
-                Box(p["x"].f() ?: return@let null, p["y"].f() ?: return@let null, p["w"].f() ?: return@let null, p["h"].f() ?: return@let null),
-            )
-        }
         return FollowState(
             phase = phase,
             trackId = o["track_id"].int(),
@@ -184,7 +185,7 @@ internal object AutonomyParse {
             depressionDeg = o["depression_deg"].f(),
             targetNed = pair(o["target_ned"]),
             targetVelNed = pair(o["target_vel_ned"]),
-            predicted = predicted,
+            predicted = cameraBox(o["predicted_bbox"]),
             searchBudgetS = o["search_budget_s"].f(),
             searchStep = o["search_step"].int(),
             searchArea = searchArea(o["search_area"]),
@@ -202,6 +203,8 @@ internal object AutonomyParse {
             heightLowered = o["height_lowered"].bool() == true,
             heightReason = o["height_reason"].str()?.takeIf { it in HEIGHT_REASONS },
             subjectSource = o["subject_source"].str()?.takeIf { it in SUBJECT_SOURCES },
+            candidateTrackId = o["candidate_track_id"].int(),
+            candidate = cameraBox(o["candidate_bbox"]),
         )
     }
 
