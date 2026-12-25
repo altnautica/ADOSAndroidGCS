@@ -9,6 +9,14 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /**
+ * `GET /api/v1/setup/nudges`.
+ */
+@Serializable
+data class AckedNudges(
+    val acked: List<String>,
+)
+
+/**
  * The `PUT .../adapters/role` body: exactly one matcher and the role.
  */
 @Serializable
@@ -108,6 +116,29 @@ data class ApiKeyRotated(
     @SerialName("api_key") val apiKey: String,
     val ok: Boolean,
     @SerialName("rotated_at") val rotatedAt: String,
+)
+
+/**
+ * The sections to apply; an absent one is not touched.
+ */
+@Serializable
+data class ApplyRequest(
+    val advanced: AdvancedApplyRequest? = null,
+    val display: DisplayInstallRequest? = null,
+    val force: Boolean? = null,
+    val network: NetworkApplyRequest? = null,
+    val profile: ProfileChoiceRequest? = null,
+    val regulatory: RegulatoryApplyRequest? = null,
+    val ui: UiApplyRequest? = null,
+    val wfb: WfbApplyRequest? = null,
+)
+
+@Serializable
+data class ApplyResponse(
+    val overall: Boolean,
+    @SerialName("rollback_failed") val rollbackFailed: Map<String, String>,
+    @SerialName("rolled_back") val rolledBack: List<String>,
+    val sections: Map<String, ApplyResultSection>,
 )
 
 /**
@@ -212,6 +243,21 @@ data class ButtonsUpdate(
     val mapping: Map<String, String>? = null,
 )
 
+@Serializable
+data class CalibrationStarted(
+    @SerialName("request_id") val requestId: String,
+    val requested: Boolean,
+    @SerialName("target_count") val targetCount: Long,
+)
+
+@Serializable
+data class CalibrationStatus(
+    @SerialName("calib_mtime_ms") val calibMtimeMs: Long? = null,
+    val calibrated: Boolean,
+    @SerialName("request_id") val requestId: String? = null,
+    val requested: Boolean,
+)
+
 /**
  * The `POST .../camera/switch` request body. A required `camera_id` (1..=32 chars).
  * The valid form is a small positive integer encoded as a string (so the wire contract
@@ -289,6 +335,23 @@ data class ClaimAnswer(
 @Serializable
 data class ClaimRequest(
     @SerialName("user_id") val userId: String,
+)
+
+@Serializable
+data class CloudflareTokenRequest(
+    @SerialName("token_or_script") val tokenOrScript: String,
+)
+
+/**
+ * Whether the tunnel's public address reaches this node.
+ */
+@Serializable
+data class CloudflareVerifyResponse(
+    val error: String? = null,
+    @SerialName("latency_ms") val latencyMs: Long? = null,
+    val reachable: Boolean,
+    @SerialName("status_code") val statusCode: Long? = null,
+    @SerialName("target_url") val targetUrl: String? = null,
 )
 
 /**
@@ -493,6 +556,39 @@ data class DisableRequest(
     @SerialName("target_system") val targetSystem: Long? = null,
 )
 
+@Serializable
+data class DisplayInstallRequest(
+    @SerialName("display_id") val displayId: String,
+)
+
+/**
+ * One install run, as the wizard polls it.
+ */
+@Serializable
+data class DisplayJob(
+    @SerialName("display_id") val displayId: String,
+    @SerialName("exit_code") val exitCode: Long? = null,
+    @SerialName("finished_at") val finishedAt: String? = null,
+    @SerialName("job_id") val jobId: String,
+    @SerialName("log_tail") val logTail: List<String>,
+    @SerialName("started_at") val startedAt: String,
+    val status: String,
+)
+
+@Serializable
+data class DisplayOptionsResponse(
+    @SerialName("board_id") val boardId: String,
+    val current: Map<String, String>? = null,
+    val supported: List<DisplayOption>,
+)
+
+@Serializable
+data class DisplayPage(
+    @SerialName("active_page") val activePage: String? = null,
+    val available: Boolean,
+    @SerialName("modal_stack") val modalStack: List<String>,
+)
+
 /**
  * The `PUT .../display` request body: an optional
  * `resolution`, `kiosk_enabled`, and `kiosk_target_url`.
@@ -677,6 +773,18 @@ data class GsWifiJoinRequest(
     val force: Boolean? = null,
     val passphrase: String? = null,
     val ssid: String,
+)
+
+/**
+ * The per-profile hardware readout. Also the persisted snapshot
+ * `ados hardware show` prints.
+ */
+@Serializable
+data class HardwareCheckStatus(
+    @SerialName("ground_role") val groundRole: String,
+    val items: List<HardwareCheckItem>,
+    @SerialName("last_run") val lastRun: String,
+    val profile: String,
 )
 
 /**
@@ -1060,6 +1168,17 @@ data class OledUpdate(
     val brightness: Long? = null,
 )
 
+@Serializable
+data class PageRequest(
+    val page: String,
+)
+
+@Serializable
+data class PageRequested(
+    @SerialName("active_page") val activePage: String,
+    val ok: Boolean,
+)
+
 /**
  * The `POST .../pair/accept` body: how long the window stays open, 5..=300 s.
  */
@@ -1248,6 +1367,50 @@ data class PeerSecretAnswer(
 data class PendingInvites(
     val pending: List<PendingInvite>,
 )
+
+@Serializable
+data class PeripheralActionRequest(
+    @SerialName("action_id") val actionId: String,
+    val body: JsonObject? = null,
+)
+
+@Serializable
+data class PeripheralActionResult(
+    @SerialName("action_id") val actionId: String,
+    @SerialName("dispatched_at") val dispatchedAt: String,
+    val message: String,
+    val ok: Boolean,
+    @SerialName("peripheral_id") val peripheralId: String,
+)
+
+/**
+ * A registered peripheral and its live state.
+ */
+@Serializable
+data class PeripheralEntry(
+    val actions: List<PeripheralAction>,
+    val capabilities: List<String>,
+    @SerialName("config_schema") val configSchema: JsonObject? = null,
+    val connected: Boolean,
+    @SerialName("display_name") val displayName: String,
+    val extra: JsonObject,
+    val id: String,
+    @SerialName("last_seen") val lastSeen: Double? = null,
+    val match: PeripheralMatch,
+    @SerialName("status_endpoint") val statusEndpoint: String? = null,
+    val transport: String,
+)
+
+@Serializable
+data class PeripheralList(
+    val count: Long,
+    val peripherals: List<PeripheralEntry>,
+)
+
+/**
+ * Every device of one scan.
+ */
+typealias PeripheralScan = List<ScannedPeripheral>
 
 /**
  * `POST /pic/claim`: the arbiter's outcome, always at HTTP 200. A grant
@@ -1577,6 +1740,29 @@ data class PluginToolResult(
     val tool: String,
 )
 
+@Serializable
+data class ProfileChoiceRequest(
+    @SerialName("auto_restart") val autoRestart: Boolean? = null,
+    @SerialName("ground_role") val groundRole: String? = null,
+    val profile: String,
+)
+
+/**
+ * The stored hardware fingerprint, shaped for the wizard's profile step.
+ */
+@Serializable
+data class ProfileSuggestion(
+    @SerialName("air_score") val airScore: Long,
+    val confirmed: Boolean,
+    val detected: String,
+    @SerialName("detected_at") val detectedAt: String? = null,
+    @SerialName("ground_role_hint") val groundRoleHint: String,
+    @SerialName("ground_score") val groundScore: Long,
+    val signals: Map<String, Boolean>,
+    val source: String,
+    @SerialName("visor_score") val visorScore: Long,
+)
+
 /**
  * The `PUT /api/video/roster` body: the operator's declared leg list. Each leg
  * is a free-form object (validated below) carrying at least an `id` + `source`,
@@ -1836,6 +2022,55 @@ data class ServiceRestart(
 data class SetRequest(
     @SerialName("current_pin") val currentPin: String? = null,
     val pin: String,
+)
+
+/**
+ * `{"ok": true}`: the caller re-reads the status for what changed.
+ */
+@Serializable
+data class SetupAck(
+    val ok: Boolean,
+)
+
+/**
+ * What a setup action came to: a 200 whatever the outcome, with the verdict in
+ * `ok`.
+ */
+@Serializable
+data class SetupActionResult(
+    val data: JsonObject,
+    val message: String,
+    val ok: Boolean,
+)
+
+/**
+ * `GET /api/v1/setup/status`.
+ */
+@Serializable
+data class SetupStatus(
+    @SerialName("access_urls") val accessUrls: List<SetupAccessUrl>,
+    @SerialName("completion_percent") val completionPercent: Long,
+    @SerialName("device_id") val deviceId: String,
+    @SerialName("device_name") val deviceName: String,
+    @SerialName("ground_role") val groundRole: String,
+    @SerialName("hardware_check") val hardwareCheck: HardwareCheckStatus? = null,
+    @SerialName("lan_host") val lanHost: String,
+    val mavlink: MavlinkAccess,
+    val network: NetworkStatus,
+    @SerialName("next_action") val nextAction: String,
+    val paired: Boolean,
+    val profile: String,
+    @SerialName("profile_source") val profileSource: String,
+    @SerialName("profile_suggestion") val profileSuggestion: ProfileSuggestion,
+    @SerialName("remote_access") val remoteAccess: RemoteAccessStatus,
+    @SerialName("setup_complete") val setupComplete: Boolean,
+    @SerialName("setup_finalized") val setupFinalized: Boolean,
+    @SerialName("setup_skipped") val setupSkipped: Boolean,
+    @SerialName("setup_state") val setupState: String,
+    @SerialName("skipped_steps") val skippedSteps: List<String>,
+    val steps: List<SetupStep>,
+    val version: String,
+    val video: VideoAccess,
 )
 
 /**
@@ -2400,6 +2635,12 @@ data class ZoomRequest(
  */
 typealias AdapterRole = String
 
+@Serializable
+data class AdvancedApplyRequest(
+    @SerialName("board_override") val boardOverride: String? = null,
+    @SerialName("log_level") val logLevel: String? = null,
+)
+
 /**
  * One raise or final clear, as kept in a pack's history.
  */
@@ -2428,6 +2669,13 @@ data class ApView(
     @SerialName("standdown_reason") val standdownReason: String? = null,
     @SerialName("standing_down") val standingDown: Boolean? = null,
     @SerialName("wifi_phy_count") val wifiPhyCount: JsonElement? = null,
+)
+
+@Serializable
+data class ApplyResultSection(
+    val data: JsonObject,
+    val message: String,
+    val ok: Boolean,
 )
 
 @Serializable
@@ -2676,6 +2924,18 @@ data class DiscoveredCameras(
 )
 
 /**
+ * One panel the wizard offers.
+ */
+@Serializable
+data class DisplayOption(
+    val controller: String? = null,
+    val id: String,
+    val label: String,
+    val resolution: String? = null,
+    @SerialName("touch_chip") val touchChip: String? = null,
+)
+
+/**
  * Combined-versus-single receive loss over one window.
  */
 @Serializable
@@ -2724,6 +2984,19 @@ data class GcsClients(
 )
 
 /**
+ * One row of the hardware check.
+ */
+@Serializable
+data class HardwareCheckItem(
+    val detail: String,
+    @SerialName("fix_hint") val fixHint: String,
+    val id: String,
+    val label: String,
+    val required: Boolean,
+    val state: String,
+)
+
+/**
  * One slot's outcome. A `pending` row is a drone still being called when the
  * report was cut; it is neither a success nor a failure yet.
  */
@@ -2763,6 +3036,18 @@ data class LiveAnomaly(
     val severity: Severity,
     val threshold: Double,
     val value: Double,
+)
+
+@Serializable
+data class MavlinkAccess(
+    @SerialName("authenticated_websocket_path") val authenticatedWebsocketPath: String? = null,
+    @SerialName("authenticated_websocket_url") val authenticatedWebsocketUrl: String? = null,
+    val baud: Long? = null,
+    val connected: Boolean,
+    val port: String? = null,
+    @SerialName("public_websocket_url") val publicWebsocketUrl: String? = null,
+    @SerialName("tcp_url") val tcpUrl: String? = null,
+    @SerialName("websocket_url") val websocketUrl: String? = null,
 )
 
 /**
@@ -2881,6 +3166,27 @@ typealias ModelExecution = String
  */
 typealias ModelKind = String
 
+@Serializable
+data class NetworkApplyRequest(
+    @SerialName("hotspot_enabled") val hotspotEnabled: Boolean? = null,
+    @SerialName("wifi_password") val wifiPassword: String? = null,
+    @SerialName("wifi_ssid") val wifiSsid: String? = null,
+)
+
+@Serializable
+data class NetworkStatus(
+    @SerialName("api_port") val apiPort: Long,
+    val hostname: String,
+    @SerialName("hotspot_enabled") val hotspotEnabled: Boolean,
+    @SerialName("hotspot_ssid") val hotspotSsid: String,
+    @SerialName("ip_addresses") val ipAddresses: Map<String, String>,
+    @SerialName("local_ips") val localIps: List<String>,
+    @SerialName("mdns_host") val mdnsHost: String,
+    @SerialName("rssi_dbm") val rssiDbm: Long? = null,
+    @SerialName("uplink_kind") val uplinkKind: String? = null,
+    @SerialName("wifi_ssid") val wifiSsid: String? = null,
+)
+
 /**
  * The `/status` network block: the AP view and the uplink verdict.
  */
@@ -2978,6 +3284,28 @@ data class PendingInvite(
     @SerialName("invite_id") val inviteId: String,
     val label: String,
     @SerialName("phone_fingerprint") val phoneFingerprint: String,
+)
+
+/**
+ * An action the peripheral exposes.
+ */
+@Serializable
+data class PeripheralAction(
+    @SerialName("body_schema") val bodySchema: JsonObject? = null,
+    @SerialName("display_name") val displayName: String,
+    val id: String,
+    @SerialName("requires_confirm") val requiresConfirm: Boolean,
+)
+
+/**
+ * How to spot the device. An empty match matches nothing.
+ */
+@Serializable
+data class PeripheralMatch(
+    val pid: String? = null,
+    val regex: String? = null,
+    val sysfs: Map<String, String>,
+    val vid: String? = null,
 )
 
 /**
@@ -3274,6 +3602,12 @@ data class RegistryModel(
     val variants: List<JsonElement?>,
 )
 
+@Serializable
+data class RegulatoryApplyRequest(
+    val mode: String? = null,
+    val region: String? = null,
+)
+
 /**
  * One relayed node. Identity and the status block pass through from the
  * receive chain's record; the ages are recomputed at request time, and
@@ -3294,6 +3628,16 @@ data class RelayedPeer(
     @SerialName("status_at_unix") val statusAtUnix: Double? = null,
     @SerialName("status_frames") val statusFrames: JsonElement? = null,
     @SerialName("status_fresh") val statusFresh: Boolean,
+)
+
+@Serializable
+data class RemoteAccessStatus(
+    val configured: Boolean,
+    val enabled: Boolean,
+    val error: String,
+    val provider: String,
+    @SerialName("public_urls") val publicUrls: List<String>,
+    val status: String,
 )
 
 /**
@@ -3339,6 +3683,23 @@ data class ScannedDevice(
 )
 
 /**
+ * One device the scan found.
+ */
+@Serializable
+data class ScannedPeripheral(
+    val address: String,
+    val bus: String,
+    val category: String,
+    @SerialName("endpoint_count") val endpointCount: Long? = null,
+    val endpoints: List<String>? = null,
+    @SerialName("last_reading") val lastReading: String,
+    val name: String,
+    @SerialName("rate_hz") val rateHz: Long,
+    val status: String,
+    val type: String,
+)
+
+/**
  * How the control front is published over HTTPS.
  */
 typealias ServeMode = String
@@ -3365,6 +3726,31 @@ data class ServiceUnit(
     val pid: Long? = null,
     val state: String,
     @SerialName("sub_state") val subState: String,
+)
+
+/**
+ * One address a client can open or dial.
+ */
+@Serializable
+data class SetupAccessUrl(
+    val codec: String,
+    val id: String,
+    val kind: String,
+    val label: String,
+    val primary: Boolean,
+    val role: String,
+    val source: String,
+    val url: String,
+)
+
+@Serializable
+data class SetupStep(
+    @SerialName("action_label") val actionLabel: String,
+    val detail: String,
+    val href: String,
+    val id: String,
+    val label: String,
+    val state: String,
 )
 
 typealias Severity = String
@@ -3447,6 +3833,30 @@ data class TailscaleSummary(
 
 typealias TransitionState = String
 
+@Serializable
+data class UiApplyRequest(
+    val theme: String? = null,
+)
+
+/**
+ * The video block. The pipeline's own verdict outranks the media server's
+ * readiness, and only a `running` state carries playable addresses.
+ */
+@Serializable
+data class VideoAccess(
+    val encoder: String? = null,
+    @SerialName("encoder_hw") val encoderHw: Boolean? = null,
+    @SerialName("hls_url") val hlsUrl: String? = null,
+    @SerialName("pipeline_state") val pipelineState: String? = null,
+    @SerialName("public_hls_url") val publicHlsUrl: String? = null,
+    @SerialName("public_whep_url") val publicWhepUrl: String? = null,
+    val reason: String? = null,
+    val recording: Boolean,
+    val state: String,
+    val streams: List<VideoStreamAccess>,
+    @SerialName("whep_url") val whepUrl: String? = null,
+)
+
 /**
  * One discovered device. A field the sidecar lacks reads as `""` / `0`.
  */
@@ -3524,6 +3934,18 @@ data class VideoRecording(
 )
 
 /**
+ * One video leg the node serves, with the front's own WHEP and HLS paths.
+ */
+@Serializable
+data class VideoStreamAccess(
+    val codec: String,
+    @SerialName("hls_url") val hlsUrl: String? = null,
+    val id: String,
+    val role: String,
+    @SerialName("whep_url") val whepUrl: String? = null,
+)
+
+/**
  * The models of one task, with the union of their classes. Fields in sorted
  * wire order.
  */
@@ -3568,6 +3990,17 @@ data class VisionModel(
     val kind: ModelKind,
     @SerialName("latency_ms") val latencyMs: Double? = null,
     @SerialName("output_classes") val outputClasses: List<String>,
+)
+
+/**
+ * The radio settings to change; an absent one is left as it is.
+ */
+@Serializable
+data class WfbApplyRequest(
+    val channel: Long? = null,
+    @SerialName("mcs_index") val mcsIndex: Long? = null,
+    val topology: String? = null,
+    @SerialName("tx_power_dbm") val txPowerDbm: Long? = null,
 )
 
 /**
@@ -3652,6 +4085,8 @@ object AgentRoutes {
     val getParams = AgentRoute("GET", "/api/params")
     val getParamsByName = AgentRoute("GET", "/api/params/{name}")
     val postParamsByName = AgentRoute("POST", "/api/params/{name}")
+    val getPeripherals = AgentRoute("GET", "/api/peripherals")
+    val postPeripheralsScan = AgentRoute("POST", "/api/peripherals/scan")
     val getPing = AgentRoute("GET", "/api/ping")
     val getPlugins = AgentRoute("GET", "/api/plugins")
     val postPluginsCapabilityToken = AgentRoute("POST", "/api/plugins/capability-token")
@@ -3709,6 +4144,11 @@ object AgentRoutes {
     val getV1Clock = AgentRoute("GET", "/api/v1/clock")
     val getV1DashboardSnapshot = AgentRoute("GET", "/api/v1/dashboard/snapshot")
     val getV1Diagnostics = AgentRoute("GET", "/api/v1/diagnostics")
+    val postV1DisplayCalibrateStart = AgentRoute("POST", "/api/v1/display/calibrate/start")
+    val getV1DisplayCalibrateStatus = AgentRoute("GET", "/api/v1/display/calibrate/status")
+    val getV1DisplayPage = AgentRoute("GET", "/api/v1/display/page")
+    val postV1DisplayPage = AgentRoute("POST", "/api/v1/display/page")
+    val getV1DisplaySnapshot = AgentRoute("GET", "/api/v1/display/snapshot")
     val getV1FcSetup = AgentRoute("GET", "/api/v1/fc-setup")
     val postV1FcSetupRevert = AgentRoute("POST", "/api/v1/fc-setup/revert")
     val wsV1FcSetupStream = AgentRoute("WS", "/api/v1/fc-setup/stream")
@@ -3830,6 +4270,10 @@ object AgentRoutes {
     val getV1NetworkMacAdapters = AgentRoute("GET", "/api/v1/network/mac/adapters")
     val postV1NetworkMacPin = AgentRoute("POST", "/api/v1/network/mac/pin")
     val deleteV1NetworkMacByIface = AgentRoute("DELETE", "/api/v1/network/mac/{iface}")
+    val getV1Peripherals = AgentRoute("GET", "/api/v1/peripherals")
+    val getV1PeripheralsByPeripheralId = AgentRoute("GET", "/api/v1/peripherals/{peripheral_id}")
+    val postV1PeripheralsByPeripheralIdAction = AgentRoute("POST", "/api/v1/peripherals/{peripheral_id}/action")
+    val postV1PeripheralsByPeripheralIdConfig = AgentRoute("POST", "/api/v1/peripherals/{peripheral_id}/config")
     val wsV1PilotStream = AgentRoute("WS", "/api/v1/pilot/stream")
     val getV1PluginsCatalog = AgentRoute("GET", "/api/v1/plugins/catalog")
     val getV1RadioAdapters = AgentRoute("GET", "/api/v1/radio/adapters")
@@ -3839,6 +4283,27 @@ object AgentRoutes {
     val getV1Sensors = AgentRoute("GET", "/api/v1/sensors")
     val putV1SensorsRig = AgentRoute("PUT", "/api/v1/sensors/rig")
     val postV1SensorsRigLidar = AgentRoute("POST", "/api/v1/sensors/rig/lidar")
+    val postV1SetupApply = AgentRoute("POST", "/api/v1/setup/apply")
+    val wsV1SetupCloudflareLogs = AgentRoute("WS", "/api/v1/setup/cloudflare/logs")
+    val getV1SetupCloudflareVerify = AgentRoute("GET", "/api/v1/setup/cloudflare/verify")
+    val postV1SetupDisplayCalibrateStart = AgentRoute("POST", "/api/v1/setup/display/calibrate/start")
+    val postV1SetupDisplayInstall = AgentRoute("POST", "/api/v1/setup/display/install")
+    val getV1SetupDisplayJobByJobId = AgentRoute("GET", "/api/v1/setup/display/job/{job_id}")
+    val getV1SetupDisplayOptions = AgentRoute("GET", "/api/v1/setup/display/options")
+    val postV1SetupFinish = AgentRoute("POST", "/api/v1/setup/finish")
+    val getV1SetupHardwareCheck = AgentRoute("GET", "/api/v1/setup/hardware-check")
+    val postV1SetupHardwareCheckRefresh = AgentRoute("POST", "/api/v1/setup/hardware-check/refresh")
+    val getV1SetupNudges = AgentRoute("GET", "/api/v1/setup/nudges")
+    val postV1SetupNudgesByNudgeIdAck = AgentRoute("POST", "/api/v1/setup/nudges/{nudge_id}/ack")
+    val postV1SetupProfile = AgentRoute("POST", "/api/v1/setup/profile")
+    val postV1SetupProfileRedetect = AgentRoute("POST", "/api/v1/setup/profile/redetect")
+    val postV1SetupReboot = AgentRoute("POST", "/api/v1/setup/reboot")
+    val postV1SetupRemoteAccessCloudflare = AgentRoute("POST", "/api/v1/setup/remote-access/cloudflare")
+    val postV1SetupReset = AgentRoute("POST", "/api/v1/setup/reset")
+    val postV1SetupShutdown = AgentRoute("POST", "/api/v1/setup/shutdown")
+    val postV1SetupSkip = AgentRoute("POST", "/api/v1/setup/skip")
+    val getV1SetupStatus = AgentRoute("GET", "/api/v1/setup/status")
+    val postV1SetupStepByStepIdSkip = AgentRoute("POST", "/api/v1/setup/step/{step_id}/skip")
     val getV1Storage = AgentRoute("GET", "/api/v1/storage")
     val postV1SystemRestartSupervisor = AgentRoute("POST", "/api/v1/system/restart-supervisor")
     val getV2ObservabilityByUpstreamPath = AgentRoute("GET", "/api/v2/observability/{*upstream_path}")
