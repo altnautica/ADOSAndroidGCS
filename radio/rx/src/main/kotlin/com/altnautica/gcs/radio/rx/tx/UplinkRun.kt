@@ -19,11 +19,13 @@ import kotlinx.coroutines.withTimeoutOrNull
  * two ground transmitters on the radio's transmit pipe, the HopAck echo, the
  * presence beacon every 10 s on the current channel, and the uplink judged
  * every 5 s from both transmitters and the radio, reported through [report].
+ * [epoch] is the session epoch claimed for this run ([UplinkEpochs]).
  */
 class UplinkRun(
     private val radio: IUsbRadio,
     private val bundle: InviteBundle,
     private val groundId: String,
+    private val epoch: Long,
     private val scope: CoroutineScope,
     private val channel: () -> Int,
     private val report: (UplinkState) -> Unit,
@@ -36,7 +38,7 @@ class UplinkRun(
     /** Opens the transmitters and starts the beacon and the judge; true when transmitting. */
     fun begin(): Boolean {
         val tx = try {
-            radio.txFrames().use { pipe -> GroundTransmitters(pipe, bundle) }
+            radio.txFrames().use { pipe -> GroundTransmitters(pipe, bundle, epoch) }
         } catch (e: Exception) {
             Log.w(TAG, "the ground transmitters did not open", e)
             judge.radioLost()

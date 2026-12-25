@@ -37,8 +37,12 @@ data class GroundTxParams(
     }
 }
 
-/** The phone's two ground transmitters, writing into one radio transmit pipe. */
-class GroundTransmitters(pipe: ParcelFileDescriptor, bundle: InviteBundle) : AutoCloseable {
+/** The phone's two ground transmitters, writing into one radio transmit pipe on one session [epoch]. */
+class GroundTransmitters(
+    pipe: ParcelFileDescriptor,
+    bundle: InviteBundle,
+    private val epoch: Long,
+) : AutoCloseable {
     val control: WfbTransmitter
     val auxUp: WfbTransmitter
 
@@ -64,5 +68,5 @@ class GroundTransmitters(pipe: ParcelFileDescriptor, bundle: InviteBundle) : Aut
     }
 
     private fun open(pipe: ParcelFileDescriptor, key: ByteArray, p: GroundTxParams) =
-        WfbTransmitter(pipe, key, p.linkId, p.radioPort, p.k, p.n, p.mcsIndex, p.bandwidthMhz)
+        WfbTransmitter(pipe, key, p.linkId, p.radioPort, p.k, p.n, p.mcsIndex, p.bandwidthMhz, epoch)
 }

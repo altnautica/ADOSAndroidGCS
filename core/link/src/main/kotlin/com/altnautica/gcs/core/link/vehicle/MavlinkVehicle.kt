@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * A vehicle spoken to over MAVLink. Telemetry and services survive transport
@@ -86,7 +87,8 @@ class MavlinkVehicle(
         MavlinkMissionService(link, commands, mavTelemetry.home) { mavTelemetry.knownMissionCount = it }
     override val calibration: CalibrationService = MavlinkCalibrationService(scope, link, commands, params)
     override val logs: LogService = MavlinkLogService(link)
-    override val manualControl: ManualControlStreamer = MavlinkManualControlStreamer(scope, link)
+    private val sticks = MavlinkManualControlStreamer(scope, link)
+    override val manualControl: ManualControlStreamer get() = sticks
     override val followBeacon: FollowBeaconStreamer = MavlinkFollowBeaconStreamer(scope, link, clock)
 
     init {
@@ -125,15 +127,23 @@ class MavlinkVehicle(
         _reach.value = reach
     }
 
-    internal suspend fun shutdown() {
-        manualControl.stop()
-        followBeacon.stop()
+    /** Takes the operator's sticks off the vehicle, then closes the link. */
+    internal suspend fun disconnect() {
+        withTimeoutOrNull(STICK_RELEASE_TIMEOUT_MS) { sticks.release() }
         link.detach()
+    }
+
+    internal suspend fun shutdown() {
+        followBeacon.stop()
+        disconnect()
         scope.cancel()
     }
 
     private companion object {
         const val HOME_REQUEST_PERIOD_MS = 5_000L
+
+        /** How long a link that no longer writes may hold up its own closing. */
+        const val STICK_RELEASE_TIMEOUT_MS = 500L
         val HOME_ONLY = intArrayOf(HomePosition.ID)
         val HOME_AND_ORIGIN = intArrayOf(HomePosition.ID, GpsGlobalOrigin.ID)
     }

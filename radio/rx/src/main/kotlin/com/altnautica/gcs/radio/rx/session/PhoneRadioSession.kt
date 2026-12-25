@@ -13,6 +13,7 @@ import com.altnautica.gcs.radio.rx.AlternateRadio
 import com.altnautica.gcs.radio.rx.auxlanes.AuxLanes
 import com.altnautica.gcs.radio.rx.invite.InviteStore
 import com.altnautica.gcs.radio.rx.tx.PhoneGroundId
+import com.altnautica.gcs.radio.rx.tx.UplinkEpochs
 import com.altnautica.gcs.radio.rx.tx.UplinkState
 import com.altnautica.gcs.radio.rx.usb.DongleStatus
 import com.altnautica.gcs.radio.rx.usb.UsbDongleMonitor
@@ -109,6 +110,7 @@ class PhoneRadioSession @Inject constructor(
     private val dongles: UsbDongleMonitor,
     private val alternate: Optional<AlternateRadio>,
     private val groundId: PhoneGroundId,
+    private val epochs: UplinkEpochs,
     private val fleetGround: FleetGroundStore,
     /** Provided lazily: the reconciler calls back into this session's Request lane. */
     private val reconciler: Provider<SlotReconciler>,
@@ -271,7 +273,7 @@ class PhoneRadioSession @Inject constructor(
     }
 
     private fun begin(plan: RunPlan, radio: IUsbRadio, frames: ParcelFileDescriptor, usb: UsbHold?, holdsUplink: Boolean) {
-        val run = RadioRun(plan, radio, frames, scope, groundId.value, lanes, Host())
+        val run = RadioRun(plan, radio, frames, scope, groundId.value, epochs, lanes, Host())
         val held = Held(run, usb)
         active = held
         run.begin()

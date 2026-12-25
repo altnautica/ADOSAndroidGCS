@@ -3,6 +3,7 @@ package com.altnautica.gcs.core.link
 import com.altnautica.gcs.core.link.direct.DirectEndpoint
 import com.altnautica.gcs.core.link.manual.ManualControlInput
 import com.altnautica.gcs.core.link.manual.MavlinkManualControlStreamer
+import com.altnautica.gcs.core.link.mavlink.VehicleTarget
 import com.altnautica.gcs.core.link.vehicle.VehicleRepository
 import com.altnautica.gcs.core.model.DeviceId
 import com.altnautica.gcs.core.model.FcVariant
@@ -28,7 +29,7 @@ class LinkUnitsTest {
 
     @Test
     fun `manual control scales sticks and keeps throttle positive`() {
-        val m = MavlinkManualControlStreamer.encode(1, ManualControlInput(pitch = 0.5f, roll = -1.5f, throttle = 0.25f, yaw = 1f, buttons = 0x1_0005))
+        val m = MavlinkManualControlStreamer.encode(VehicleTarget(1, 1, 3, 2), ManualControlInput(pitch = 0.5f, roll = -1.5f, throttle = 0.25f, yaw = 1f, buttons = 0x1_0005))
         assertEquals(500, m.x)
         assertEquals(-1000, m.y)
         assertEquals(250, m.z)

@@ -12,8 +12,9 @@ import kotlin.concurrent.write
  *
  * The parameters are the ground station's own, so the drone cannot tell this
  * transmitter from the box's: [key] is the fleet's 64-byte ground key (the
- * receive key, which carries both halves), the epoch is 0, and FEC, bandwidth
- * and MCS are what the caller passes from the box's table.
+ * receive key, which carries both halves), and FEC, bandwidth and MCS are what
+ * the caller passes from the box's table. A receiver refuses a session whose
+ * epoch is below the highest it accepted; [tx.UplinkEpochs] picks the epoch.
  *
  * Thread-safe: sends are serialised natively, and [close] waits for every
  * send and stats read already inside the native transmitter before it frees
@@ -35,7 +36,8 @@ class WfbTransmitter internal constructor(
         n: Int,
         mcsIndex: Int,
         bandwidthMhz: Int,
-    ) : this(Jni, open(pipe, key, linkId, radioPort, k, n, mcsIndex, bandwidthMhz), linkId, radioPort)
+        epoch: Long,
+    ) : this(Jni, open(pipe, key, linkId, radioPort, k, n, mcsIndex, bandwidthMhz, epoch), linkId, radioPort)
 
     /** Native calls hold the read side; [close] holds the write side. */
     private val lock = ReentrantReadWriteLock()
@@ -83,10 +85,11 @@ class WfbTransmitter internal constructor(
             n: Int,
             mcsIndex: Int,
             bandwidthMhz: Int,
+            epoch: Long,
         ): Long {
             WfbReceiver.loadLibrary()
             require(key.size == WfbReceiver.RX_KEY_BYTES) { "key must be ${WfbReceiver.RX_KEY_BYTES} bytes" }
-            val handle = nativeOpen(pipe.dup().detachFd(), key, linkId, radioPort, k, n, mcsIndex, bandwidthMhz)
+            val handle = nativeOpen(pipe.dup().detachFd(), key, linkId, radioPort, k, n, mcsIndex, bandwidthMhz, epoch)
             check(handle != 0L) { "transmitter did not initialise" }
             return handle
         }
@@ -106,6 +109,7 @@ class WfbTransmitter internal constructor(
             n: Int,
             mcsIndex: Int,
             bandwidthMhz: Int,
+            epoch: Long,
         ): Long
 
         @JvmStatic private external fun nativeSend(handle: Long, payload: ByteArray): Boolean

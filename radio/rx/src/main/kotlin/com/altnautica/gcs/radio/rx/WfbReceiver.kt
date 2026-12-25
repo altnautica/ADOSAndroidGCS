@@ -100,6 +100,8 @@ data class WfbPortStats(
     val lost: Long,
     val bad: Long,
     val delivered: Long,
+    /** The epoch of the session last accepted on this port, 0 before the first. */
+    val sessionEpoch: Long,
 )
 
 data class WfbStats(
@@ -109,7 +111,7 @@ data class WfbStats(
     val malformedRecords: Long,
 ) {
     companion object {
-        private const val FIELDS = 10
+        private const val FIELDS = 11
 
         fun parse(raw: LongArray): WfbStats {
             if (raw.size < 2) return WfbStats(emptyList(), 0, 0)
@@ -127,6 +129,7 @@ data class WfbStats(
                     lost = raw[o + 7],
                     bad = raw[o + 8],
                     delivered = raw[o + 9],
+                    sessionEpoch = raw[o + 10],
                 )
             }
             return WfbStats(ports, raw[raw.size - 2], raw[raw.size - 1])

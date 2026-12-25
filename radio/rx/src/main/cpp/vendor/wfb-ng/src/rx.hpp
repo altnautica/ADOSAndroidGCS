@@ -197,6 +197,9 @@ public:
         count_b_outgoing = 0;
     }
 
+    // Highest session epoch accepted so far
+    uint64_t session_epoch(void) const { return epoch; }
+
     rx_antenna_stat_t antenna_stat;
     uint32_t count_p_all;
     uint32_t count_b_all;

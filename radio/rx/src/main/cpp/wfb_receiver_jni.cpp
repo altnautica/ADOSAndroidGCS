@@ -38,7 +38,7 @@ constexpr size_t kHeaderBytes = sizeof(ieee80211_header);
 constexpr uint64_t kStatsWindowMs = 1000;
 
 // Counters of one port over the last closed stats window.
-constexpr int kStatFields = 10;
+constexpr int kStatFields = 11;
 
 struct ReceiverHandle;
 
@@ -109,6 +109,7 @@ struct ReceiverHandle {
             snapshot.push_back(agg->count_p_lost);
             snapshot.push_back(agg->count_p_bad);
             snapshot.push_back(agg->count_p_outgoing);
+            snapshot.push_back(static_cast<int64_t>(agg->session_epoch()));
             agg->clear_stats();
         }
         {

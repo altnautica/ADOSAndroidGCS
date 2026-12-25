@@ -32,7 +32,7 @@ class PhoneRadioSessionTest {
         }
         return PhoneRadioSession(
             mockk<Context>(relaxed = true), store, dongles, Optional.empty(), mockk(relaxed = true),
-            mockk(relaxed = true), { mockk(relaxed = true) },
+            mockk(relaxed = true), mockk(relaxed = true), { mockk(relaxed = true) },
         )
     }
 

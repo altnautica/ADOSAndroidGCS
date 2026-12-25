@@ -7,7 +7,7 @@ import org.junit.Test
 /**
  * The phone's two transmitters must carry the box's parameters exactly
  * (`gs_tx_control_args` and `gs_aux_tx_args` in the agent's ground link:
- * `-p 1` / `-p 3`, `-i link_id(fleet, 0)`, `-k 1 -n 2 -B 20 -M mcs`, no epoch).
+ * `-p 1` / `-p 3`, `-i link_id(fleet, 0)`, `-k 1 -n 2 -B 20 -M mcs`).
  */
 class GroundTxParamsTest {
 

@@ -10,6 +10,7 @@ import com.altnautica.gcs.radio.rx.auxlanes.LinkFeedback
 import com.altnautica.gcs.radio.rx.hop.HopFollower
 import com.altnautica.gcs.radio.rx.hop.PresenceBeacon
 import com.altnautica.gcs.radio.rx.link.LinkParams
+import com.altnautica.gcs.radio.rx.tx.UplinkEpochs
 import com.altnautica.gcs.radio.rx.tx.UplinkRun
 import com.altnautica.gcs.radio.rx.tx.UplinkState
 import com.altnautica.gcs.radio.rx.usb.FrameRecord
@@ -58,6 +59,7 @@ internal class RadioRun(
     private val frames: ParcelFileDescriptor,
     private val scope: CoroutineScope,
     private val groundId: String,
+    private val epochs: UplinkEpochs,
     private val lanes: AuxLanes,
     private val host: RunHost,
 ) {
@@ -76,6 +78,9 @@ internal class RadioRun(
     private val signal = SignalMeter()
     private val videoBytes = ConcurrentHashMap<String, Long>()
     private val telemetryPackets = AtomicInteger()
+
+    /** The highest session epoch received this run, from any drone or ground. */
+    @Volatile private var heardEpoch = 0L
 
     private val follower = HopFollower(hopKey, bundle.channel, scope) { target -> retune(target) }
     @Volatile private var uplinkRun: UplinkRun? = null
@@ -109,7 +114,7 @@ internal class RadioRun(
     @Synchronized
     fun holdUplink(): Boolean {
         if (uplinkRun != null) return true
-        val run = UplinkRun(radio, bundle, groundId, scope, { channel }) { host.uplink(it) }
+        val run = UplinkRun(radio, bundle, groundId, epochs.claim(heardEpoch), scope, { channel }) { host.uplink(it) }
         if (!run.begin()) return false
         uplinkRun = run
         follower.ack = run::ack
@@ -228,10 +233,12 @@ internal class RadioRun(
         var decryptErrors = 0L
         val feedback = ArrayList<LinkFeedback>()
         for ((link, receiver) in receivers) {
+            val received = receiver.stats().ports
+            received.maxOfOrNull { it.sessionEpoch }?.let { heardEpoch = maxOf(heardEpoch, it) }
             val slot = slotOfLink[link] ?: continue
             var delivered = 0L
             var videoLost = 0L
-            for (p in receiver.stats().ports) {
+            for (p in received) {
                 if (p.port == ports.video) {
                     video += p.delivered
                     delivered = p.dataPackets

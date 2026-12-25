@@ -56,6 +56,8 @@ class BindClient(
             WfbTransmitter(
                 pipe, bindKey, BindProfile.LINK_ID, BindProfile.TX_PORT,
                 BindProfile.FEC_K, BindProfile.FEC_N, BindProfile.MCS, BindProfile.BANDWIDTH_MHZ,
+                // Every rig shares the bind key and a bind runs once: no epoch to keep.
+                epoch = 0,
             )
         }
         val inbound = ConcurrentLinkedQueue<ByteArray>()

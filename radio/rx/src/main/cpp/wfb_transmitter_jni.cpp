@@ -56,9 +56,9 @@ constexpr size_t kKeyBytes = crypto_box_SECRETKEYBYTES + crypto_box_PUBLICKEYBYT
 
 class PipeTransmitter final : public Transmitter {
 public:
-    PipeTransmitter(const std::string &key_path, int k, int n, uint32_t channel_id,
+    PipeTransmitter(const std::string &key_path, int k, int n, uint64_t epoch, uint32_t channel_id,
                     const radiotap_header_t &radiotap, int fd, std::vector<tags_item_t> &tags)
-        : Transmitter(k, n, key_path, /*epoch=*/0, channel_id, /*fec_delay=*/0, tags),
+        : Transmitter(k, n, key_path, epoch, channel_id, /*fec_delay=*/0, tags),
           channel_id_(channel_id), radiotap_(radiotap), fd_(fd) {}
 
     ~PipeTransmitter() override {
@@ -142,7 +142,7 @@ void throw_java(JNIEnv *env, const char *klass, const char *message) {
 
 // The Transmitter reads its key pair from a path. As for the receiver, hand
 // it one through a pipe so the key never touches storage.
-std::unique_ptr<PipeTransmitter> make_transmitter(const uint8_t *key, int k, int n, uint32_t channel_id,
+std::unique_ptr<PipeTransmitter> make_transmitter(const uint8_t *key, int k, int n, uint64_t epoch, uint32_t channel_id,
                                                   const radiotap_header_t &radiotap, int fd) {
     int fds[2];
     if (pipe2(fds, O_CLOEXEC) != 0) throw std::runtime_error("pipe failed");
@@ -155,7 +155,7 @@ std::unique_ptr<PipeTransmitter> make_transmitter(const uint8_t *key, int k, int
     const std::string path = "/proc/self/fd/" + std::to_string(fds[0]);
     std::vector<tags_item_t> tags;
     try {
-        auto tx = std::make_unique<PipeTransmitter>(path, k, n, channel_id, radiotap, fd, tags);
+        auto tx = std::make_unique<PipeTransmitter>(path, k, n, epoch, channel_id, radiotap, fd, tags);
         close(fds[0]);
         return tx;
     } catch (...) {
@@ -166,7 +166,7 @@ std::unique_ptr<PipeTransmitter> make_transmitter(const uint8_t *key, int k, int
 
 // Takes ownership of pipe_fd (closed with the transmitter, or here on failure).
 jlong native_open(JNIEnv *env, jclass, jint pipe_fd, jbyteArray key_bytes, jint link_id, jint radio_port,
-                  jint k, jint n, jint mcs_index, jint bandwidth_mhz) {
+                  jint k, jint n, jint mcs_index, jint bandwidth_mhz, jlong epoch) {
     auto fail = [&](const char *klass, const char *message) -> jlong {
         close(pipe_fd);
         throw_java(env, klass, message);
@@ -175,7 +175,7 @@ jlong native_open(JNIEnv *env, jclass, jint pipe_fd, jbyteArray key_bytes, jint 
     if (env->GetArrayLength(key_bytes) != static_cast<jsize>(kKeyBytes)) {
         return fail("java/lang/IllegalArgumentException", "key must be 64 bytes");
     }
-    if (k < 1 || n < k || n > 255 || radio_port < 0 || radio_port > 255 || link_id < 0 || link_id > 0xffffff) {
+    if (k < 1 || n < k || n > 255 || radio_port < 0 || radio_port > 255 || link_id < 0 || link_id > 0xffffff || epoch < 0) {
         return fail("java/lang/IllegalArgumentException", "transmitter parameters out of range");
     }
     const int flags = fcntl(pipe_fd, F_GETFL);
@@ -192,7 +192,7 @@ jlong native_open(JNIEnv *env, jclass, jint pipe_fd, jbyteArray key_bytes, jint 
         const radiotap_header_t radiotap = init_radiotap_header(
             /*stbc=*/0, /*ldpc=*/false, /*short_gi=*/false, static_cast<uint8_t>(bandwidth_mhz),
             static_cast<uint8_t>(mcs_index), /*vht_mode=*/false, /*vht_nss=*/1);
-        handle->tx = make_transmitter(key, k, n, channel_id, radiotap, pipe_fd);
+        handle->tx = make_transmitter(key, k, n, static_cast<uint64_t>(epoch), channel_id, radiotap, pipe_fd);
     } catch (const std::exception &e) {
         sodium_memzero(key, sizeof(key));
         return fail("java/lang/IllegalStateException", e.what());
@@ -271,7 +271,7 @@ void native_close(JNIEnv *, jclass, jlong ptr) {
 }
 
 const JNINativeMethod kMethods[] = {
-    {const_cast<char *>("nativeOpen"), const_cast<char *>("(I[BIIIIII)J"), reinterpret_cast<void *>(native_open)},
+    {const_cast<char *>("nativeOpen"), const_cast<char *>("(I[BIIIIIIJ)J"), reinterpret_cast<void *>(native_open)},
     {const_cast<char *>("nativeSend"), const_cast<char *>("(J[B)Z"), reinterpret_cast<void *>(native_send)},
     {const_cast<char *>("nativeStats"), const_cast<char *>("(J)[J"), reinterpret_cast<void *>(native_stats)},
     {const_cast<char *>("nativeClose"), const_cast<char *>("(J)V"), reinterpret_cast<void *>(native_close)},

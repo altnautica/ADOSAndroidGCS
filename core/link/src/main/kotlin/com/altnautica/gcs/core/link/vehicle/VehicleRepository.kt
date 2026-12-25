@@ -195,7 +195,7 @@ class VehicleRepository @Inject constructor(
         var index = 0
         while (true) {
             if (v.id in heldClosed.value) {
-                v.link.detach()
+                v.disconnect()
                 activity.closed(v.id)
                 markClosed(v.id)
                 v.setReach(Reach.Blocked(BlockReason.Offline))
@@ -207,7 +207,7 @@ class VehicleRepository @Inject constructor(
             val candidates = candidatesOf(node)
             if (candidates.isEmpty()) {
                 Log.w(TAG, "link_no_candidates id=${v.id.value} reaches=${node.reaches}")
-                v.link.detach()
+                v.disconnect()
                 activity.closed(v.id)
                 markClosed(v.id)
                 v.setReach(node.reaches.firstOrNull { it is Reach.Blocked } ?: Reach.Blocked(BlockReason.Offline))
@@ -241,7 +241,9 @@ class VehicleRepository @Inject constructor(
                 }
                 Outcome.Upgrade, Outcome.ReachesChanged -> {
                     Log.i(TAG, "link_detached id=${v.id.value} reason=$outcome")
-                    v.link.detach()
+                    // Another path takes the stick stream over; with none, the vehicle must let go of it now.
+                    val stays = v.id !in heldClosed.value && nodes.value?.let(::candidatesOf)?.isNotEmpty() == true
+                    if (stays) v.link.detach() else v.disconnect()
                     index = 0
                 }
             }
