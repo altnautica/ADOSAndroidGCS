@@ -83,6 +83,16 @@ class FleetNodesTest {
     }
 
     @Test
+    fun `a drone on the router is told apart from one on a hotspot, and its radio is still the radio`() {
+        val onRouter = alpha.copy(viaRouter = true)
+        fun bearerOf(m: FleetMemberWire) = nodes(m).getValue("drone-0001").fleet!!.bearer
+        assertEquals(FleetBearer.Router, bearerOf(onRouter))
+        assertEquals(FleetBearer.Wifi, bearerOf(alpha))
+        assertEquals(FleetBearer.Radio, bearerOf(onRouter.copy(bearer = "rtl")))
+        assertEquals(FleetBearer.None, bearerOf(onRouter.copy(bearer = "none")))
+    }
+
+    @Test
     fun `a station that stopped answering keeps its drones listed but reaches none`() {
         val n = nodes(alpha, ageMs = 61_000).getValue("drone-0001")
         assertEquals(listOf<Reach>(Reach.Blocked(BlockReason.Offline)), n.reaches)

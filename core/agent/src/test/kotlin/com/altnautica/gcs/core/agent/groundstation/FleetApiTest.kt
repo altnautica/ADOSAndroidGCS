@@ -5,6 +5,8 @@ import com.altnautica.gcs.core.agent.VersionCache
 import com.altnautica.gcs.core.agent.http.AgentEndpoint
 import com.altnautica.gcs.core.agent.http.AgentError
 import com.altnautica.gcs.core.agent.http.AgentHttp
+import com.altnautica.gcs.core.agent.model.api.RouterApView
+import com.altnautica.gcs.core.agent.model.api.RouterView
 import com.altnautica.gcs.core.model.DeviceId
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
@@ -39,7 +41,7 @@ class FleetApiTest {
     fun `members read every field, and one the station could not read stays unknown`() = runBlocking {
         respond(
             """{"v":1,"summary":{"drones":2,"wifi":1,"rtl":0,"offline":1,"focus_used":1,"focus_max":4},
-              "hotspots":[{"id":"a","channel":36,"up":true,"stations":1,"max_stations":15,"busy_pct":31.5}],
+              "hotspots":[{"id":"a","channel":36,"up":true,"stations":1,"max_stations":13,"busy_pct":31.5}],
               "members":[
                 {"device_id":"drone-0001","slot":1,"name":"Alpha","bearer":"wifi","ap_id":"a","group":null,"signal_dbm":-58,"rx_mbps":120.0,
                  "retry_pct":1.0,"tier":"grid","tier_pinned":false,"focus":true,"armed":false,"system_id_conflict":false,
@@ -59,6 +61,28 @@ class FleetApiTest {
         assertNull(bravo.armed)
         assertNull(bravo.video.gridPath)
         assertEquals(4, view.summary.focusMax)
+        assertNull("a station that names no router has none", view.router)
+        assertFalse(alpha.viaRouter)
+    }
+
+    @Test
+    fun `members read the router and which drones are on it`() = runBlocking {
+        respond(
+            """{"v":1,"router":{"addr":"192.168.50.10","aps":[{"bssid":"02:00:00:00:01:01","down":1,"drones":5,"id":"router-020000000101"}],
+              "problem":null,"ssid":"Field"},
+              "members":[{"device_id":"drone-0001","slot":1,"bearer":"wifi","ap_id":null,"via_router":true},
+                {"device_id":"drone-0002","slot":2,"bearer":"wifi","ap_id":"a","via_router":false}]}""",
+        )
+        respond("""{"v":1,"router":{"addr":null,"aps":[],"problem":"No wired port has an address from the router.","ssid":"Field"}}""")
+        respond("""{"v":1,"router":null}""")
+        val view = fleet().members().getOrNull()!!
+        assertEquals(RouterView("192.168.50.10", listOf(RouterApView("02:00:00:00:01:01", 1, 5, "router-020000000101")), null, "Field"), view.router)
+        assertEquals(listOf(true, false), view.members.map { it.viaRouter })
+
+        val unplugged = fleet().members().getOrNull()!!.router!!
+        assertNull(unplugged.addr)
+        assertEquals("No wired port has an address from the router.", unplugged.problem)
+        assertNull("switched off", fleet().members().getOrNull()!!.router)
     }
 
     @Test

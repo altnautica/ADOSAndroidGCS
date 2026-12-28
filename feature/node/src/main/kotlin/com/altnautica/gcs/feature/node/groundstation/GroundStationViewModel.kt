@@ -254,7 +254,17 @@ class GroundStationViewModel @AssistedInject constructor(
 
     private suspend fun loadNetwork(client: AgentClient) {
         when (val r = client.requestJson("GET", "api/v1/ground-station/network")) {
-            is AgentResult.Ok -> _state.update { it.copy(network = Load.Ready(StationNetwork.parse(r.value as? JsonObject ?: JsonObject(emptyMap())))) }
+            is AgentResult.Ok -> {
+                val fleet = client.groundStation.fleet.members()
+                _state.update { s ->
+                    val router = when (fleet) {
+                        is AgentResult.Ok -> fleet.value.router
+                        // One missed read does not take the router off the page.
+                        is AgentResult.Err -> (s.network as? Load.Ready)?.value?.router
+                    }
+                    s.copy(network = Load.Ready(StationNetwork.parse(r.value as? JsonObject ?: JsonObject(emptyMap()), router)))
+                }
+            }
             is AgentResult.Err -> fail(NodeTab.Network, PageProblem.from(r.error))
         }
     }

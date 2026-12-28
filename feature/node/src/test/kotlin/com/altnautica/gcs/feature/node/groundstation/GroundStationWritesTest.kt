@@ -26,7 +26,7 @@ class GroundStationWritesTest {
     }
 
     private fun radio(id: String, channel: Int, width: Int = 80, standard: String = "ac") =
-        ApRadio(id, match = "1-1.$channel", iface = "wlan1", channel = channel, widthMhz = width, standard = standard, maxStations = 15, up = true, error = null, clients = 3)
+        ApRadio(id, match = "1-1.$channel", iface = "wlan1", channel = channel, widthMhz = width, standard = standard, maxStations = 13, up = true, error = null, clients = 3)
 
     @Test
     fun accessPointChannelsCoverBothBandsAndKeepAnUnknownChannel() {
@@ -41,7 +41,7 @@ class GroundStationWritesTest {
         assertNull("nothing picked", apRadiosWith(radios, emptyMap()))
         assertNull("the same channel picked again", apRadiosWith(radios, mapOf("a" to 36)))
         assertEquals(
-            listOf(ApRadioSettings("a", "1-1.36", 44, 80, "ac", 15), ApRadioSettings("b", "1-1.149", 149, 80, "ac", 15)),
+            listOf(ApRadioSettings("a", "1-1.36", 44, 80, "ac", 13), ApRadioSettings("b", "1-1.149", 149, 80, "ac", 13)),
             apRadiosWith(radios, mapOf("a" to 44)),
         )
     }

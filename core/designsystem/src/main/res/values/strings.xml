@@ -80,9 +80,10 @@
 
     <!-- A drone of a ground station's fleet -->
     <string name="fleet_bearer_wifi">Wi-Fi</string>
+    <string name="fleet_bearer_router">Router</string>
     <string name="fleet_bearer_radio">Radio</string>
     <string name="fleet_bearer_none">No link</string>
-    <!-- %1$s is the link (Wi-Fi, Radio), %2$d the signal -->
+    <!-- %1$s is the link (Wi-Fi, Router, Radio), %2$d the signal -->
     <string name="fleet_link_signal">%1$s, %2$d dBm</string>
     <!-- %1$s is one of the four qualities below -->
     <string name="fleet_video">Video: %1$s</string>

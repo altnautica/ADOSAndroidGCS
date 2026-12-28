@@ -5,7 +5,9 @@ import com.altnautica.gcs.core.agent.groundstation.FleetApi
 import com.altnautica.gcs.core.agent.groundstation.GroundStationApi
 import com.altnautica.gcs.core.agent.http.AgentError
 import com.altnautica.gcs.core.agent.http.AgentResult
+import com.altnautica.gcs.core.agent.model.FleetMembersWire
 import com.altnautica.gcs.core.agent.model.api.MemberRemoved
+import com.altnautica.gcs.core.agent.model.api.RouterView
 import com.altnautica.gcs.core.link.node.NodeRepository
 import com.altnautica.gcs.core.link.node.NodeVitalsRepository
 import com.altnautica.gcs.core.model.DeviceId
@@ -57,6 +59,7 @@ class GroundStationViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
+        every { gsApi.fleet } returns mockk<FleetApi> { coEvery { members() } returns AgentResult.Err(AgentError.FeatureAbsent) }
         coEvery { gsApi.joinClientNetwork(any()) } answers {
             val forced = firstArg<JsonObject>()["force"] != null
             joinForces += forced
@@ -165,6 +168,28 @@ class GroundStationViewModelTest {
             vm.removeDrone("drone-1")
             assertNull(vm.state.value.removeNeedsForce)
             assertEquals(WriteState.Failed(WriteLabel(WriteAction.RemoveDrone, "drone-1"), refusal, null), vm.writeState.value)
+        }
+    }
+
+    @Test
+    fun theNetworkPageKeepsTheRouterThroughAMissedReadAndDropsItOnceItIsOff() {
+        network(apRunning = true)
+        val router = RouterView(addr = "192.168.50.10", aps = emptyList(), problem = null, ssid = "Field")
+        every { gsApi.fleet } returns mockk<FleetApi> {
+            coEvery { members() } returnsMany listOf(
+                AgentResult.Ok(FleetMembersWire(router = router)),
+                AgentResult.Err(AgentError.Network(IOException("down"))),
+                AgentResult.Ok(FleetMembersWire()),
+            )
+        }
+        withStation { vm ->
+            fun shown() = (vm.state.value.network as Load.Ready).value.router
+            vm.show(NodeTab.Network)
+            assertEquals(router, shown())
+            vm.retry()
+            assertEquals(router, shown())
+            vm.retry()
+            assertNull(shown())
         }
     }
 

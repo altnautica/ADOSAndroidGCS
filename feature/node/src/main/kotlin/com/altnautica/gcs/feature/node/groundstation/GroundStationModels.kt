@@ -2,6 +2,8 @@ package com.altnautica.gcs.feature.node.groundstation
 
 import com.altnautica.gcs.core.agent.model.FleetMembersWire
 import com.altnautica.gcs.core.agent.model.ReservedSlotWire
+import com.altnautica.gcs.core.agent.model.api.RouterView
+import com.altnautica.gcs.core.model.FleetBearer
 import com.altnautica.gcs.feature.node.common.arr
 import com.altnautica.gcs.feature.node.common.bool
 import com.altnautica.gcs.feature.node.common.double
@@ -38,6 +40,8 @@ data class CarriedDrones(
     val primaryDroneId: String?,
     /** The drone the station's own controls are on, when it reports one. */
     val selectedId: String? = null,
+    /** The link of each drone the fleet table lists, by device id. */
+    val links: Map<String, FleetBearer> = emptyMap(),
     /** What the station says of a drone's link, by device id; only where there is something to say. */
     val linkNotes: Map<String, String> = emptyMap(),
     /** Removed drones that did not confirm; each keeps its slot. */
@@ -62,6 +66,7 @@ data class CarriedDrones(
             },
             primaryDroneId = status?.obj("paired_drone")?.str("device_id"),
             selectedId = fleet?.selected,
+            links = fleet?.members.orEmpty().associate { it.deviceId to it.link },
             linkNotes = fleet?.members.orEmpty().mapNotNull { m -> m.linkNote?.takeIf { it.isNotBlank() }?.let { m.deviceId to it } }.toMap(),
             reserved = fleet?.reserved.orEmpty(),
         )
@@ -226,9 +231,11 @@ data class StationNetwork(
     val shareUplink: Boolean?,
     /** The agent's config load error; its config-derived fields are then null. */
     val configError: String? = null,
+    /** The Wi-Fi router the fleet runs over; null while it is off or the station does not know of one. */
+    val router: RouterView? = null,
 ) {
     companion object {
-        fun parse(o: JsonObject): StationNetwork = StationNetwork(
+        fun parse(o: JsonObject, router: RouterView? = null): StationNetwork = StationNetwork(
             ap = o.obj("ap")?.let { ap ->
                 AccessPoint(
                     enabled = ap.bool("enabled"),
@@ -247,6 +254,7 @@ data class StationNetwork(
             priority = o.arr("priority")?.strings().orEmpty(),
             shareUplink = o.bool("share_uplink"),
             configError = o.str("configError"),
+            router = router,
         )
     }
 }

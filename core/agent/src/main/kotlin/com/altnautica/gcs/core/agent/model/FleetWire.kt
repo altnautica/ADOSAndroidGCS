@@ -1,5 +1,7 @@
 package com.altnautica.gcs.core.agent.model
 
+import com.altnautica.gcs.core.agent.model.api.RouterView
+import com.altnautica.gcs.core.model.FleetBearer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -14,6 +16,8 @@ data class FleetMembersWire(
     val selected: String? = null,
     val summary: FleetSummaryWire = FleetSummaryWire(),
     val hotspots: List<HotspotWire> = emptyList(),
+    /** The operator's Wi-Fi router drones reach the station over; null while it is off. */
+    val router: RouterView? = null,
     /** Every registered drone, in slot order. */
     val members: List<FleetMemberWire> = emptyList(),
     /** The slots of removed drones that did not confirm, in slot order. */
@@ -66,6 +70,8 @@ data class FleetMemberWire(
     /** `wifi`, `rtl` or `none`. */
     val bearer: String? = null,
     @SerialName("ap_id") val apId: String? = null,
+    /** Its Wi-Fi link runs over the station's router, not one of its hotspots. */
+    @SerialName("via_router") val viaRouter: Boolean = false,
     val group: String? = null,
     @SerialName("signal_dbm") val signalDbm: Int? = null,
     @SerialName("rx_mbps") val rxMbps: Double? = null,
@@ -84,7 +90,15 @@ data class FleetMemberWire(
     /** What an operator should know about its link, in the station's words. */
     @SerialName("link_note") val linkNote: String? = null,
     val video: MemberVideoWire = MemberVideoWire(),
-)
+) {
+    /** The link that carries it now. */
+    val link: FleetBearer
+        get() = when (bearer) {
+            "wifi" -> if (viaRouter) FleetBearer.Router else FleetBearer.Wifi
+            "rtl" -> FleetBearer.Radio
+            else -> FleetBearer.None
+        }
+}
 
 /** What of a drone's video reaches the ground station; the paths are `/whep` camera names. */
 @Serializable

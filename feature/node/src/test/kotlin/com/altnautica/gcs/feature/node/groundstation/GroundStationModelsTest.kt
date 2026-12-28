@@ -2,6 +2,7 @@ package com.altnautica.gcs.feature.node.groundstation
 
 import com.altnautica.gcs.core.agent.model.FleetMembersWire
 import com.altnautica.gcs.core.agent.model.ReservedSlotWire
+import com.altnautica.gcs.core.model.FleetBearer
 import com.altnautica.gcs.feature.node.logs.NodeLogsViewModel
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -31,12 +32,14 @@ class GroundStationModelsTest {
     fun carriedDronesTellWhatTheFleetTableSaysOfThem() {
         val table = Json { ignoreUnknownKeys = true }.decodeFromString(
             FleetMembersWire.serializer(),
-            """{"v":1,"selected":"a","members":[{"device_id":"a","slot":1,"link_note":"No second link."},{"device_id":"b","slot":2,"link_note":null}],
+            """{"v":1,"selected":"a","members":[{"device_id":"a","slot":1,"bearer":"wifi","via_router":true,"link_note":"No second link."},
+              {"device_id":"b","slot":2,"bearer":"wifi","link_note":null}],
               "reserved":[{"device_id":"c","name":"Charlie","reason":"It did not answer.","removed_at_ms":5,"slot":3}]}""",
         )
         val c = CarriedDrones.parse(null, null, null, table)
         assertEquals("a", c.selectedId)
         assertEquals(mapOf("a" to "No second link."), c.linkNotes)
+        assertEquals(mapOf("a" to FleetBearer.Router, "b" to FleetBearer.Wifi), c.links)
         assertEquals(listOf(ReservedSlotWire("c", 3, "Charlie", "It did not answer.")), c.reserved)
 
         val slots = obj("""{"slots":[{"slot":1,"device_id":"a","system_id_conflict":true},{"slot":4,"device_id":"d","system_id_conflict":true}]}""")
@@ -147,9 +150,9 @@ class GroundStationModelsTest {
         val ap = StationNetwork.parse(
             obj(
                 """{"ap":{"enabled":true,"running":true,"ssid":"ADOS-GS-1","connected_clients":["aa"],"radios":[
-                  {"id":"a","match":"","iface":"wlan1","bssid":"02:00:00:00:00:01","channel":36,"width_mhz":80,"standard":"ac","max_stations":15,
+                  {"id":"a","match":"","iface":"wlan1","bssid":"02:00:00:00:00:01","channel":36,"width_mhz":80,"standard":"ac","max_stations":13,
                    "up":true,"error":null,"clients":["aa"]},
-                  {"id":"b","match":"1-1.2","iface":null,"bssid":null,"channel":149,"width_mhz":80,"standard":"ac","max_stations":15,
+                  {"id":"b","match":"1-1.2","iface":null,"bssid":null,"channel":149,"width_mhz":80,"standard":"ac","max_stations":13,
                    "up":false,"error":"No adapter is plugged in","clients":null}]}}""",
             ),
         ).ap!!

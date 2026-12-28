@@ -162,11 +162,7 @@ object LanNodeAssembler {
      */
     private fun fleetClaim(m: FleetMemberWire, ground: NodeSummary, poll: NodePoll, nowMs: Long): FleetClaim {
         val answering = ground.liveness == Liveness.Live && Reach.Lan in ground.reaches
-        val bearer = when (m.bearer) {
-            "wifi" -> FleetBearer.Wifi
-            "rtl" -> FleetBearer.Radio
-            else -> FleetBearer.None
-        }
+        val bearer = m.link
         val linked = bearer != FleetBearer.None
         val fresh = answering && poll.fleetAtMs?.let { nowMs - it <= poll.maxAgeMs } == true
         val heard = fresh && linked

@@ -10,6 +10,10 @@ app's `versionName`.
   video, telemetry and detection boxes through the station. Opening a drone
   asks for full quality.
 
+- **The fleet router.** When a ground station runs its fleet over a Wi-Fi
+  router, its Network page shows the router's name, the station's address on
+  it and any problem. Drones on it show "Router" as their link.
+
 - **Which drone gets the command.** Sticks and flight actions sent through a
   ground station name their drone. The station's own controls can be put on a
   drone from its page.

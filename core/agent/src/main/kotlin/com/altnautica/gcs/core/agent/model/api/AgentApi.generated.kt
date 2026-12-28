@@ -729,6 +729,7 @@ data class FleetMember(
     @SerialName("system_id_conflict") val systemIdConflict: Boolean,
     val tier: VideoTier,
     @SerialName("tier_pinned") val tierPinned: Boolean,
+    @SerialName("via_router") val viaRouter: Boolean,
     val video: MemberVideo,
 )
 
@@ -741,9 +742,54 @@ data class FleetMembers(
     val members: List<FleetMember>,
     @SerialName("radio_groups") val radioGroups: List<RadioGroupView>,
     val reserved: List<ReservedSlot>,
+    val router: RouterView? = null,
     val selected: String? = null,
     val summary: FleetSummary,
     val v: Long,
+)
+
+/**
+ * The `PUT .../network/fleet-router` body. What is absent stays as it is.
+ */
+@Serializable
+data class FleetRouterUpdate(
+    val enabled: Boolean? = null,
+    val `interface`: String? = null,
+    val passphrase: String? = null,
+    val ssid: String? = null,
+)
+
+/**
+ * The router as this station sees it. Fields in sorted wire order.
+ */
+@Serializable
+data class FleetRouterView(
+    val addr: String? = null,
+    val enabled: Boolean,
+    val iface: String? = null,
+    val `interface`: String,
+    @SerialName("passphrase_set") val passphraseSet: Boolean,
+    val ports: List<RouterPort>,
+    val problem: String? = null,
+    val ssid: String,
+    val warnings: List<String>,
+)
+
+/**
+ * `POST /network/fleet-station`: where the drone finds its ground station.
+ */
+@Serializable
+data class FleetStation(
+    @SerialName("gs_addr") val gsAddr: String,
+)
+
+/**
+ * The `POST /network/fleet-station` body.
+ */
+@Serializable
+data class FleetStationRequest(
+    @SerialName("gs_addr") val gsAddr: String,
+    @SerialName("gs_device_id") val gsDeviceId: String,
 )
 
 /**
@@ -942,6 +988,7 @@ data class InviteFetch(
 data class InviteRequest(
     val hours: Long? = null,
     @SerialName("max_uses") val maxUses: Long? = null,
+    val network: InviteNetwork? = null,
 )
 
 /**
@@ -3382,6 +3429,11 @@ data class InstallJob(
 typealias InstallState = String
 
 /**
+ * A network drones can join the fleet over.
+ */
+typealias InviteNetwork = String
+
+/**
  * One drone that used the invite.
  */
 @Serializable
@@ -4084,6 +4136,38 @@ data class RoleBlock(
 )
 
 /**
+ * One access point of the router, as its drones report it.
+ */
+@Serializable
+data class RouterApView(
+    val bssid: String,
+    val down: Long,
+    val drones: Long,
+    val id: String,
+)
+
+/**
+ * One wired port of this computer.
+ */
+@Serializable
+data class RouterPort(
+    val addr: String? = null,
+    val mac: String,
+    val name: String,
+)
+
+/**
+ * The operator's Wi-Fi router and what its access points carry.
+ */
+@Serializable
+data class RouterView(
+    val addr: String? = null,
+    val aps: List<RouterApView>,
+    val problem: String? = null,
+    val ssid: String,
+)
+
+/**
  * The rules, in evaluation order. The derived order is the order anomalies
  * are listed in.
  */
@@ -4641,6 +4725,8 @@ object AgentRoutes {
     val getV1GroundStationNetworkClientScan = AgentRoute("GET", "/api/v1/ground-station/network/client/scan")
     val getV1GroundStationNetworkEthernet = AgentRoute("GET", "/api/v1/ground-station/network/ethernet")
     val putV1GroundStationNetworkEthernet = AgentRoute("PUT", "/api/v1/ground-station/network/ethernet")
+    val getV1GroundStationNetworkFleetRouter = AgentRoute("GET", "/api/v1/ground-station/network/fleet-router")
+    val putV1GroundStationNetworkFleetRouter = AgentRoute("PUT", "/api/v1/ground-station/network/fleet-router")
     val getV1GroundStationNetworkModem = AgentRoute("GET", "/api/v1/ground-station/network/modem")
     val putV1GroundStationNetworkModem = AgentRoute("PUT", "/api/v1/ground-station/network/modem")
     val getV1GroundStationNetworkPriority = AgentRoute("GET", "/api/v1/ground-station/network/priority")
@@ -4715,6 +4801,7 @@ object AgentRoutes {
     val getV1NetworkClientStatus = AgentRoute("GET", "/api/v1/network/client/status")
     val postV1NetworkFleetAp = AgentRoute("POST", "/api/v1/network/fleet-ap")
     val postV1NetworkFleetLeave = AgentRoute("POST", "/api/v1/network/fleet-leave")
+    val postV1NetworkFleetStation = AgentRoute("POST", "/api/v1/network/fleet-station")
     val getV1NetworkMacAdapters = AgentRoute("GET", "/api/v1/network/mac/adapters")
     val postV1NetworkMacPin = AgentRoute("POST", "/api/v1/network/mac/pin")
     val deleteV1NetworkMacByIface = AgentRoute("DELETE", "/api/v1/network/mac/{iface}")

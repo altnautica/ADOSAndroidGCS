@@ -98,7 +98,7 @@ fun FleetBadges(fleet: FleetMembership) {
         level = if (fleet.bearer == FleetBearer.None) StatusLevel.Warning else StatusLevel.Info,
         label = if (signal == null) bearer else stringResource(R.string.fleet_link_signal, bearer, signal),
         icon = when (fleet.bearer) {
-            FleetBearer.Wifi -> Icons.Outlined.Wifi
+            FleetBearer.Wifi, FleetBearer.Router -> Icons.Outlined.Wifi
             FleetBearer.Radio -> Icons.Outlined.SettingsInputAntenna
             FleetBearer.None -> Icons.Outlined.LinkOff
         },
@@ -110,6 +110,7 @@ fun FleetBadges(fleet: FleetMembership) {
 /** The link a ground station uses to a drone of its fleet. */
 fun bearerLabel(bearer: FleetBearer): Int = when (bearer) {
     FleetBearer.Wifi -> R.string.fleet_bearer_wifi
+    FleetBearer.Router -> R.string.fleet_bearer_router
     FleetBearer.Radio -> R.string.fleet_bearer_radio
     FleetBearer.None -> R.string.fleet_bearer_none
 }
@@ -131,6 +132,7 @@ private fun FleetBadgesPreview() = ThemePreviews {
     )
     Column(verticalArrangement = Arrangement.spacedBy(AdosSpacing.S2)) {
         FleetBadges(member)
+        FleetBadges(member.copy(bearer = FleetBearer.Router))
         FleetBadges(member.copy(bearer = FleetBearer.Radio, signalDbm = -71, tier = VideoTier.Low))
         FleetBadges(member.copy(bearer = FleetBearer.None, signalDbm = null, tier = null, systemIdConflict = true))
     }

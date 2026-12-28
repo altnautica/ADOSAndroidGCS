@@ -27,6 +27,7 @@ import com.altnautica.gcs.core.designsystem.component.AdosButtonVariant
 import com.altnautica.gcs.core.designsystem.component.EmptyState
 import com.altnautica.gcs.core.designsystem.component.StatusChip
 import com.altnautica.gcs.core.designsystem.component.StatusLevel
+import com.altnautica.gcs.core.designsystem.component.node.bearerLabel
 import com.altnautica.gcs.core.designsystem.theme.AdosTheme
 import com.altnautica.gcs.core.designsystem.tokens.AdosSpacing
 import com.altnautica.gcs.core.model.DeviceId
@@ -84,6 +85,7 @@ internal fun CarriedView(
                 if (c.selectedId == id) KeyValueRow(stringResource(R.string.gs_carried_controls), stringResource(R.string.gs_carried_controls_here))
                 if (s.systemIdConflict) StatusChip(StatusLevel.Neutral, stringResource(R.string.gs_carried_sysid_conflict))
             }
+            c.links[id]?.let { KeyValueRow(stringResource(R.string.overview_fleet_link), stringResource(bearerLabel(it))) }
             c.linkNotes[id]?.let { KeyValueRow(stringResource(R.string.overview_fleet_note), it) }
             peer?.agentVersion?.let { KeyValueRow(stringResource(R.string.gs_carried_agent), it) }
             if (slot != null && c.selectedId != id) {

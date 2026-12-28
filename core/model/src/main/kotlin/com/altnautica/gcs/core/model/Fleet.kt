@@ -15,7 +15,17 @@ enum class VideoTier(val wire: String) {
 }
 
 /** The link that carries a fleet drone's traffic to its ground station. */
-enum class FleetBearer { Wifi, Radio, None }
+enum class FleetBearer {
+    /** The station's own hotspot. */
+    Wifi,
+
+    /** The Wi-Fi of the operator's router, which the station is wired to. */
+    Router,
+
+    /** The long-range radio. */
+    Radio,
+    None,
+}
 
 /**
  * A drone's place in a ground station's fleet, as the station reports it. The app reaches the

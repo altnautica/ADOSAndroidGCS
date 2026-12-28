@@ -82,6 +82,7 @@ internal fun NetworkView(
         }
     }
     n.ap?.let { ap -> AccessPointCard(ap, busy, vm) }
+    n.router?.let { FleetRouterCard(it) }
     WifiClientCard(n.client, scan, busy, vm)
     n.modem?.let { m -> ModemCard(m, busy, vm) }
     joinNeedsForce?.let { join ->

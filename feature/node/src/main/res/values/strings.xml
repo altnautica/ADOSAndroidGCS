@@ -354,6 +354,10 @@
     <string name="gs_net_ap_radio_on">On the air</string>
     <string name="gs_net_ap_radio_off">Not on the air</string>
     <string name="gs_net_ap_radio_clients">On the air, %1$d of %2$d connected</string>
+    <string name="gs_net_router">Fleet router</string>
+    <string name="gs_net_router_name">Wi-Fi name</string>
+    <string name="gs_net_router_addr">This station\'s address</string>
+    <string name="gs_net_router_setup">Set up the router in Mission Control, the ground station\'s dashboard or its command line.</string>
     <string name="gs_net_ssid">Network name (SSID)</string>
     <string name="gs_net_passphrase">Passphrase</string>
     <string name="gs_net_passphrase_keep">Leave empty to keep the current one</string>
