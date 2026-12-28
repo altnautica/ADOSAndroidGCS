@@ -33,6 +33,7 @@ import com.altnautica.gcs.core.designsystem.component.StatusLevel
 import com.altnautica.gcs.core.designsystem.component.console.AdosListItem
 import com.altnautica.gcs.core.designsystem.theme.AdosTheme
 import com.altnautica.gcs.core.designsystem.tokens.AdosSpacing
+import com.altnautica.gcs.core.link.mavlink.MavlinkLink
 import com.altnautica.gcs.core.link.param.MavlinkParamService
 import com.altnautica.gcs.core.model.CommandResult
 import com.altnautica.gcs.feature.configure.R
@@ -298,7 +299,7 @@ private fun MessageLine(message: ParamMessage, rows: Map<String, ParamRow>, onDi
 internal fun paramLoadReason(reason: String): String = stringResource(paramLoadReasonRes(reason))
 
 internal fun paramLoadReasonRes(reason: String): Int = when (reason) {
-    MavlinkParamService.REASON_NO_LINK -> R.string.cfg_block_no_vehicle
+    MavlinkLink.REASON_NO_LINK -> R.string.cfg_block_no_vehicle
     MavlinkParamService.REASON_TIMEOUT -> R.string.cfg_result_timeout
     else -> linkReasonRes(reason)
 }

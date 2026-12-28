@@ -17,6 +17,7 @@ import com.altnautica.gcs.core.video.VideoRecording
 import com.altnautica.gcs.core.video.VideoScope
 import com.altnautica.gcs.core.video.VideoSessionHandle
 import com.altnautica.gcs.core.video.VideoSourceFactory
+import com.altnautica.gcs.core.video.fleetSources
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,8 +45,10 @@ class DemoVideoFactory @Inject constructor(
     override fun supports(src: VideoSource): Boolean =
         src is VideoSource.AgentWhep && src.baseUrl.startsWith(DEMO_BASE_URL)
 
-    override fun candidates(node: NodeSummary, stream: String?): List<VideoSource> =
-        if (node.id == DemoIds.DRONE) listOf(source(node.id, stream)) else emptyList()
+    override fun candidates(node: NodeSummary, stream: String?): List<VideoSource> = when {
+        node.id == DemoIds.DRONE -> listOf(source(node.id, stream))
+        else -> fleetSources(node, DemoIds.GROUND, DEMO_BASE_URL).orEmpty()
+    }
 
     override fun create(src: VideoSource): VideoSessionHandle = DemoVideoSession(src, scope, VideoClock.Elapsed)
 

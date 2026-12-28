@@ -17,6 +17,12 @@ interface AutonomyFeedApi {
     fun detections(): Flow<String>
 
     /**
+     * True when reading [detections] is itself what keeps the detector running, as through a
+     * ground station: a client then sends no detection [visionDemand] of its own.
+     */
+    val detectionHeldByStream: Boolean get() = false
+
+    /**
      * Navigation stream text frames `{kind, ts_ms, data}` until the stream closes. Each
      * text in [outbound] goes to the agent on the same socket (the `{"type":"view"}`
      * lease that names the camera and layers this client draws).

@@ -1,5 +1,6 @@
 package com.altnautica.gcs.radio.rx.link
 
+import com.altnautica.gcs.core.agent.pilot.PilotWire
 import com.altnautica.gcs.core.model.DeviceId
 import com.altnautica.gcs.core.model.MavlinkByteTransport
 import com.altnautica.gcs.core.model.NodeSummary
@@ -55,7 +56,11 @@ class PhoneRadioTransport(
 
     override suspend fun write(bytes: ByteArray): WriteResult {
         if (!session.transmitting.value) return WriteResult.ReceiveOnly
-        return if (session.lanes.sendMavlink(bytes)) WriteResult.Sent else WriteResult.Failed("phone radio uplink did not take the frame")
+        return when {
+            session.lanes.sendMavlink(node.value, bytes) -> WriteResult.Sent
+            session.lanes.outdated(node.value) -> WriteResult.Failed(PilotWire.TARGET_OUTDATED)
+            else -> WriteResult.Failed("phone radio uplink did not take the frame")
+        }
     }
 
     override suspend fun close() {

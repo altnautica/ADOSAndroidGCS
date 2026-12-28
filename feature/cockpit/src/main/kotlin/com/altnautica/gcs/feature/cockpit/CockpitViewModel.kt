@@ -267,7 +267,7 @@ class CockpitViewModel @AssistedInject constructor(
     // ---- Video ------------------------------------------------------------------------
 
     private val videoCtl = videoServices.let { s ->
-        CockpitVideoController(viewModelScope, nodeFlows.vehicleNode, s.selector, s.sessions, s.heroHold, s.endpoints, s.streamCatalog, _events)
+        CockpitVideoController(viewModelScope, nodeFlows.vehicleNode, s.selector, s.sessions, s.tierHold, s.focusHold, s.endpoints, s.streamCatalog, _events)
     }
     val videoState: StateFlow<VideoState> = videoCtl.videoState
     val video: StateFlow<VideoUi> = videoCtl.video
@@ -299,7 +299,7 @@ class CockpitViewModel @AssistedInject constructor(
     private val radioInputHz = controls.radioInputHz.stateIn(viewModelScope, SharingStarted.Eagerly, ControlsRepository.RADIO_INPUT_DEFAULT_HZ)
 
     internal val pilot = CockpitPilot(
-        viewModelScope, clock, vehicleNodeId, ::autonomyApi, navPilot, vehicle.flatMapLatest { it?.reach ?: flowOf(null) }, work,
+        viewModelScope, clock, vehicleNodeId, ::autonomyApi, navPilot, vehicle.flatMapLatest { it?.reach ?: flowOf(null) }, nodeFlows.vehicleNode, work,
         stopControls.notification::reachable, radio = phoneRadio.orElse(null), radioInputHz = radioInputHz::value,
     )
 
@@ -589,7 +589,7 @@ class CockpitViewModel @AssistedInject constructor(
 
     /** Takes the stick session over from another surface. */
     fun takeSticks() {
-        if (pilot.link.value?.takeSession() != true) _events.tryEmit(CockpitEvent.PilotUnavailable)
+        pilot.takeSticks(specText)?.let(_events::tryEmit)
     }
 
     // ---- Target designation -----------------------------------------------------------

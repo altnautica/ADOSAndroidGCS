@@ -20,6 +20,7 @@ import com.altnautica.gcs.core.model.PilotActionResult
 import com.altnautica.gcs.core.model.PlaceClass
 import com.altnautica.gcs.core.model.Reach
 import com.altnautica.gcs.core.model.RouteCheck
+import com.altnautica.gcs.core.model.inFleetOf
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -121,10 +122,15 @@ class AgentVehiclePilotSource @Inject constructor(
 
     override suspend fun action(id: DeviceId, action: PilotAction): PilotActionResult {
         localApi(id)?.let { return pilotAction(it::pilotStream, action) }
-        val client = client(id, nodes.node(id).first()?.reaches?.firstOrNull()) ?: return PilotActionResult.Unavailable
+        val node = nodes.node(id).first()
+        val reach = node?.reaches?.firstOrNull()
+        if (reach is Reach.ViaGround && !node.inFleetOf(reach.groundId)) return PilotActionResult.Unavailable
+        // Through a ground station the action goes on the station's own stream, addressed to the drone.
+        val client = (if (reach is Reach.ViaGround) clients.forNode(reach.groundId) else client(id, reach))
+            ?: return PilotActionResult.Unavailable
         return pilotAction({ out ->
             sockets.open(client, PilotWire.STREAM_WS_PATH, PilotWire.TICKET_SCOPE, out).mapNotNull { (it as? WsFrame.Text)?.text }
-        }, action)
+        }, action, id.takeIf { reach is Reach.ViaGround })
     }
 
     private fun localApi(id: DeviceId): AutonomyFeedApi? = local.firstNotNullOfOrNull { it.autonomy(id) }
@@ -143,13 +149,14 @@ class AgentVehiclePilotSource @Inject constructor(
     }.distinctUntilChanged()
 
     /** One action on a pilot stream opened by [stream], answered by its `action_result`. */
-    private suspend fun pilotAction(stream: (Flow<String>) -> Flow<String>, action: PilotAction): PilotActionResult {
-        val sent = PilotWire.action(action, PilotWire.SRC_ANDROID, PilotWire.PROCESS_SID, ACTION_ID)
+    private suspend fun pilotAction(stream: (Flow<String>) -> Flow<String>, action: PilotAction, target: DeviceId? = null): PilotActionResult {
+        val id = PilotWire.newActionId()
+        val sent = PilotWire.action(action, PilotWire.SRC_ANDROID, PilotWire.PROCESS_SID, id, target)
         val answer = try {
             withTimeoutOrNull(ANSWER_MS) {
                 stream(flowOf(sent))
                     .mapNotNull { PilotWire.parseFrame(it, 0L) as? PilotFrame.ActionResult }
-                    .first { it.name == action.name }
+                    .first { it.id == id }
             }
         } catch (c: CancellationException) {
             throw c
@@ -157,13 +164,12 @@ class AgentVehiclePilotSource @Inject constructor(
             // The socket was refused or dropped before an answer.
             return PilotActionResult.Unavailable
         } ?: return PilotActionResult.NoAnswer
-        return if (answer.ok) PilotActionResult.Accepted else PilotActionResult.Refused(answer.err)
+        return answer.toResult()
     }
 
     companion object {
         const val POLL_MS = 2_000L
         private const val ANSWER_MS = 3_000L
-        private const val ACTION_ID = "planner"
 
         /** The agent's `/api/command` verb that sets [c] (`placeclass_open`, `placeclass_confined`). */
         fun placeClassVerb(c: PlaceClass): String = "placeclass_${c.wire}"

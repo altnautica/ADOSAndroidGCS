@@ -14,6 +14,8 @@ import com.altnautica.gcs.core.agent.AgentClient
 import com.altnautica.gcs.core.agent.http.AgentEndpoint
 import com.altnautica.gcs.core.agent.http.AgentError
 import com.altnautica.gcs.core.agent.http.AgentResult
+import com.altnautica.gcs.core.agent.model.FleetMemberWire
+import com.altnautica.gcs.core.agent.model.FleetMembersWire
 import com.altnautica.gcs.core.agent.model.StatusFull
 import io.mockk.every
 import kotlinx.coroutines.flow.first
@@ -86,5 +88,34 @@ class AgentStatusRepositoryTest {
         val cred = NodeCredential(deviceId = "drone-1", apiKey = "old-key", name = "Drone", lastIp = "192.168.1.50", lastPort = 8080, profile = "drone")
         val node = LanNodeAssembler.assemble(listOf(cred), emptyList(), mapOf("drone-1" to poll), nowMs = 1_000L).single()
         assertEquals(listOf<Reach>(Reach.Blocked(BlockReason.KeyRefused)), node.reaches)
+    }
+
+    @Test
+    fun `a station's fleet is polled with it, and one failed read keeps the last one`() = runTest {
+        val member = FleetMemberWire(deviceId = "drone-0001", slot = 1)
+        var answer: AgentResult<FleetMembersWire> = AgentResult.Ok(FleetMembersWire(members = listOf(member)))
+        val station = mockk<AgentClient> {
+            every { endpoint } returns AgentEndpoint(DeviceId("ground-0001"), "http://agent.invalid/".toHttpUrl(), "k")
+            coEvery { statusFull() } returns AgentResult.Ok(StatusFull(profile = "ground-station"))
+            coEvery { version() } returns AgentResult.Err(AgentError.Server(404, null))
+            coEvery { groundStation.status() } returns AgentResult.Err(AgentError.Server(500, null))
+            coEvery { groundStation.fleet.members() } answers { answer }
+        }
+        val repo = AgentStatusRepository(mockk<AgentClientFactory> { coEvery { forNode(any()) } returns station })
+        repo.scope = backgroundScope
+        repo.clock = { testScheduler.currentTime }
+        var poll: NodePoll? = null
+        backgroundScope.launch { repo.observe(DeviceId("ground-0001")).collect { poll = it } }
+        runCurrent()
+        assertEquals(listOf(member), poll?.fleet)
+
+        answer = AgentResult.Err(AgentError.Server(503, null))
+        advanceTimeBy(10_000)
+        assertEquals("a busy station did not lose its drones", listOf(member), poll?.fleet)
+
+        answer = AgentResult.Err(AgentError.FeatureAbsent)
+        advanceTimeBy(10_000)
+        assertEquals("a station without the route has no fleet", emptyList<FleetMemberWire>(), poll?.fleet)
+        assertEquals("and is known for it", true, poll?.fleetUnsupported)
     }
 }

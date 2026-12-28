@@ -10,6 +10,7 @@
     <string name="reach_blocked_offline">OFFLINE</string>
     <string name="reach_blocked_receive_only">RECEIVE ONLY</string>
     <string name="reach_blocked_key_refused">KEY REFUSED</string>
+    <string name="reach_blocked_station_too_old">UPDATE GROUND STATION</string>
     <string name="reach_none">NO LINK</string>
     <string name="liveness_live">Live</string>
     <string name="liveness_stale">Stale</string>
@@ -76,4 +77,18 @@
     <string name="number_entry_set">Set</string>
     <string name="number_entry_cancel">Cancel</string>
     <string name="number_entry_range">Enter a whole number from %1$d to %2$d</string>
+
+    <!-- A drone of a ground station's fleet -->
+    <string name="fleet_bearer_wifi">Wi-Fi</string>
+    <string name="fleet_bearer_radio">Radio</string>
+    <string name="fleet_bearer_none">No link</string>
+    <!-- %1$s is the link (Wi-Fi, Radio), %2$d the signal -->
+    <string name="fleet_link_signal">%1$s, %2$d dBm</string>
+    <!-- %1$s is one of the four qualities below -->
+    <string name="fleet_video">Video: %1$s</string>
+    <string name="video_tier_main">high</string>
+    <string name="video_tier_grid">standard</string>
+    <string name="video_tier_low">low</string>
+    <string name="video_tier_thumb">lowest</string>
+    <string name="fleet_shared_system_id">Shares its MAVLink ID</string>
 </resources>

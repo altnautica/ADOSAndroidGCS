@@ -85,6 +85,12 @@ class WfbReceiver(
             ciphertext: ByteArray,
             context: ByteArray,
         ): ByteArray?
+
+        /**
+         * Seals [plaintext] to an X25519 public key under a fresh key and nonce: ephemeral public (32 bytes),
+         * nonce (12), ciphertext. Null when [peerPublic] is no usable key.
+         */
+        @JvmStatic external fun nativeSealToPeer(peerPublic: ByteArray, context: ByteArray, plaintext: ByteArray): ByteArray?
     }
 }
 

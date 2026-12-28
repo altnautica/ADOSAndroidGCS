@@ -8,6 +8,7 @@ import com.altnautica.gcs.core.agent.nav.AutonomyFeedApi
 import com.altnautica.gcs.core.agent.node.LocalNodeApis
 import com.altnautica.gcs.core.data.cockpit.CockpitSettingsRepository
 import com.altnautica.gcs.core.data.controller.ControllerSettingsRepository
+import com.altnautica.gcs.core.extensions.data.ExtensionReach
 import com.altnautica.gcs.core.extensions.data.ExtensionRepository
 import com.altnautica.gcs.core.extensions.data.PerceptionFeed
 import com.altnautica.gcs.core.extensions.skills.ExtensionSkillContributor
@@ -86,7 +87,10 @@ internal fun TestScope.testCockpitVm(
     val clock = MonotonicClock { testScheduler.currentTime }
     val dataStore = MemoryPreferences()
     val activator = SkillActivator(clock)
-    val extensionRepo = mockk<ExtensionRepository> { coEvery { api(any()) } returns null }
+    val extensionRepo = mockk<ExtensionRepository> {
+        coEvery { api(any()) } returns null
+        every { reachOf(any()) } returns flowOf(ExtensionReach.Unreachable)
+    }
     val vm = CockpitViewModel(
         nodeIdValue = vehicle.id.value,
         nodeSources = setOf(object : NodeSource { override val nodes = flowOf(nodes) }),
@@ -108,7 +112,8 @@ internal fun TestScope.testCockpitVm(
         videoServices = CockpitVideoServices(
             selector = videoSelector,
             sessions = videoSessions,
-            heroHold = mockk(relaxed = true),
+            tierHold = mockk(relaxed = true),
+            focusHold = mockk(relaxed = true),
             endpoints = mockk<AgentEndpoints> { coEvery { endpointFor(any()) } returns null },
             streamCatalog = mockk(relaxed = true),
         ),

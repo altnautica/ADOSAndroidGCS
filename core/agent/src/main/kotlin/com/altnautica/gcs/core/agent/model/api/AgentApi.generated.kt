@@ -21,6 +21,7 @@ data class AckedNudges(
  */
 @Serializable
 data class AdapterRoleUpdate(
+    val group: String? = null,
     val mac: String? = null,
     val role: AdapterRole,
     @SerialName("usb_path") val usbPath: String? = null,
@@ -31,6 +32,7 @@ data class AdapterRoleUpdate(
  */
 @Serializable
 data class AdapterRoleWritten(
+    val group: String? = null,
     @SerialName("matched_by") val matchedBy: String,
     val matcher: String,
     @SerialName("restart_required") val restartRequired: Boolean,
@@ -101,9 +103,9 @@ data class AgentVersion(
  */
 @Serializable
 data class ApUpdate(
-    val channel: Long? = null,
     val enabled: Boolean? = null,
     val passphrase: String? = null,
+    val radios: List<HotspotRadio>? = null,
     val ssid: String? = null,
 )
 
@@ -662,11 +664,116 @@ data class EthernetRead(
 )
 
 /**
+ * `POST /network/fleet-ap`: the drone is on its way.
+ */
+@Serializable
+data class FleetApMoved(
+    val moved: Boolean,
+)
+
+/**
+ * The `POST /network/fleet-ap` body.
+ */
+@Serializable
+data class FleetApRequest(
+    val bssid: String,
+)
+
+/**
  * `GET /api/fleet/enrollment`: whether this device is enrolled in a fleet.
  */
 @Serializable
 data class FleetEnrollment(
     val enrolled: Boolean,
+)
+
+/**
+ * The `POST /network/fleet-leave` body.
+ */
+@Serializable
+data class FleetLeaveRequest(
+    @SerialName("gs_device_id") val gsDeviceId: String,
+    @SerialName("radio_key") val radioKey: String? = null,
+)
+
+/**
+ * `POST /network/fleet-leave`: nothing of the asking station's fleet is left.
+ */
+@Serializable
+data class FleetLeft(
+    val left: Boolean,
+)
+
+/**
+ * One drone.
+ */
+@Serializable
+data class FleetMember(
+    @SerialName("ap_id") val apId: String? = null,
+    val armed: Boolean? = null,
+    @SerialName("battery_pct") val batteryPct: Double? = null,
+    val bearer: Bearer,
+    @SerialName("detections_hz") val detectionsHz: Double? = null,
+    @SerialName("device_id") val deviceId: String,
+    val focus: Boolean,
+    val group: String? = null,
+    @SerialName("last_seen_ms") val lastSeenMs: Long? = null,
+    @SerialName("link_note") val linkNote: String? = null,
+    val moving: Boolean,
+    val name: String,
+    @SerialName("retry_pct") val retryPct: Double? = null,
+    @SerialName("rx_mbps") val rxMbps: Double? = null,
+    @SerialName("signal_dbm") val signalDbm: Long? = null,
+    val slot: Long,
+    @SerialName("system_id") val systemId: Long? = null,
+    @SerialName("system_id_conflict") val systemIdConflict: Boolean,
+    val tier: VideoTier,
+    @SerialName("tier_pinned") val tierPinned: Boolean,
+    val video: MemberVideo,
+)
+
+/**
+ * The whole document. Fields in sorted wire order.
+ */
+@Serializable
+data class FleetMembers(
+    val hotspots: List<HotspotView>,
+    val members: List<FleetMember>,
+    @SerialName("radio_groups") val radioGroups: List<RadioGroupView>,
+    val reserved: List<ReservedSlot>,
+    val selected: String? = null,
+    val summary: FleetSummary,
+    val v: Long,
+)
+
+/**
+ * `DELETE /fleet/focus` answer.
+ */
+@Serializable
+data class FocusReleased(
+    val released: Boolean,
+)
+
+/**
+ * The `POST /fleet/focus` body.
+ */
+@Serializable
+data class FocusRequest(
+    @SerialName("device_id") val deviceId: String,
+    val holder: String,
+    @SerialName("ttl_s") val ttlS: Long,
+)
+
+/**
+ * `POST /fleet/focus` answer. Fields in sorted wire order.
+ */
+@Serializable
+data class FocusResult(
+    @SerialName("device_id") val deviceId: String,
+    val granted: Boolean,
+    val reason: String? = null,
+    val released: List<String>,
+    val tier: VideoTier,
 )
 
 /**
@@ -797,17 +904,6 @@ data class Healthz(
 )
 
 /**
- * `POST /fleet/hero`: the selected hero and one row per registered slot, in
- * slot order. The status is 200 when every drone confirmed, 502 when the
- * hero's own promotion failed, 207 when only demotions failed or are pending.
- */
-@Serializable
-data class HeroSelection(
-    val hero: String,
-    val slots: List<HeroSlot>,
-)
-
-/**
  * `POST /wfb/invite`: the new pending invite.
  */
 @Serializable
@@ -840,6 +936,36 @@ data class InviteFetch(
 )
 
 /**
+ * The `POST /fleet/invite` body.
+ */
+@Serializable
+data class InviteRequest(
+    val hours: Long? = null,
+    @SerialName("max_uses") val maxUses: Long? = null,
+)
+
+/**
+ * `DELETE /api/v1/ground-station/fleet/invite`.
+ */
+@Serializable
+data class InviteRevoked(
+    val revoked: Boolean,
+)
+
+/**
+ * `GET /api/v1/ground-station/fleet/invite`: the live invite without its
+ * secrets.
+ */
+@Serializable
+data class InviteView(
+    val active: Boolean,
+    @SerialName("expires_at") val expiresAt: Long? = null,
+    val joined: List<JoinedView>,
+    @SerialName("max_uses") val maxUses: Long,
+    val uses: Long,
+)
+
+/**
  * The `POST /api/plugins/{plugin_id}/tools/{tool}/invoke` body. Both fields are
  * optional: `arguments` defaults to an empty object, `timeout_ms` to the plugin
  * host's default.
@@ -848,6 +974,34 @@ data class InviteFetch(
 data class InvokeToolBody(
     val arguments: JsonObject? = null,
     @SerialName("timeout_ms") val timeoutMs: Long? = null,
+)
+
+/**
+ * What the ground station answers a `GET` of [`super::JOIN_ROUTE`] with: the
+ * value the caller's next join has to be sealed under. It is good for one join
+ * from the address that asked, for a few seconds.
+ */
+@Serializable
+data class JoinChallenge(
+    val challenge: String,
+    val v: Long,
+)
+
+/**
+ * One join file.
+ */
+@Serializable
+data class JoinFile(
+    val country: String,
+    @SerialName("expires_at") val expiresAt: Long,
+    @SerialName("gs_addr") val gsAddr: String,
+    @SerialName("gs_device_id") val gsDeviceId: String,
+    @SerialName("gs_key") val gsKey: String,
+    @SerialName("max_uses") val maxUses: Long,
+    val psk: String,
+    val ssid: String,
+    val token: String,
+    val v: Long,
 )
 
 /**
@@ -868,6 +1022,7 @@ data class KioskDisplay(
 @Serializable
 data class LocalBindRequest(
     @SerialName("peer_device_id") val peerDeviceId: String? = null,
+    val rekey: Boolean? = null,
     val role: String? = null,
 )
 
@@ -967,6 +1122,24 @@ data class McpStatus(
     @SerialName("accept_enabled") val acceptEnabled: Boolean,
     @SerialName("any_minted") val anyMinted: Boolean,
     val tokens: List<McpTokenStatus>,
+)
+
+/**
+ * `DELETE /fleet/members/{device_id}` answer. Fields in sorted wire order.
+ */
+@Serializable
+data class MemberRemoved(
+    val confirmed: Boolean,
+    val reason: String? = null,
+    val removed: Boolean,
+)
+
+/**
+ * The `PUT /fleet/members/{device_id}` body.
+ */
+@Serializable
+data class MemberRename(
+    val name: String,
 )
 
 /**
@@ -1146,9 +1319,22 @@ data class ModemView(
     val technology: String? = null,
 )
 
+/**
+ * The `POST /fleet/members/{device_id}/move` body: exactly one of the two.
+ */
 @Serializable
-data class OfferedSecret(
-    val secret: String? = null,
+data class MoveRequest(
+    @SerialName("ap_id") val apId: String? = null,
+    val group: String? = null,
+)
+
+/**
+ * `POST /fleet/members/{device_id}/move` answer. Fields in sorted wire order.
+ */
+@Serializable
+data class MoveResult(
+    val moved: Boolean,
+    val reason: String? = null,
 )
 
 /**
@@ -1522,6 +1708,16 @@ data class PicState(
 )
 
 /**
+ * The drone a cockpit on this node flies.
+ */
+@Serializable
+data class PilotTargetView(
+    val block: TargetBlock? = null,
+    @SerialName("device_id") val deviceId: String? = null,
+    @SerialName("ground_station") val groundStation: Boolean,
+)
+
+/**
  * `POST /api/dashboard/pin/clear` on success.
  */
 @Serializable
@@ -1800,6 +1996,24 @@ data class RadioAdaptersBody(
 )
 
 /**
+ * The `POST /api/wfb/move` body.
+ */
+@Serializable
+data class RadioMoveRequest(
+    val automatic: Boolean? = null,
+    val channel: Long,
+    val group: String,
+)
+
+/**
+ * `POST /api/wfb/move`: the drone is on its way.
+ */
+@Serializable
+data class RadioMoving(
+    val moving: Boolean,
+)
+
+/**
  * `POST /api/wfb/pair/unpair` answer. Fields in sorted wire order.
  */
 @Serializable
@@ -1816,6 +2030,15 @@ data class RateRequest(
     @SerialName("hold_ms") val holdMs: Long? = null,
     @SerialName("pitch_dps") val pitchDps: Double,
     @SerialName("yaw_dps") val yawDps: Double,
+)
+
+/**
+ * `POST /fleet/rebalance` answer. Fields in sorted wire order.
+ */
+@Serializable
+data class RebalanceResult(
+    val moved: List<String>,
+    @SerialName("skipped_armed") val skippedArmed: List<String>,
 )
 
 /**
@@ -1979,12 +2202,72 @@ data class ScreensUpdate(
 )
 
 /**
+ * The ground station's [`JoinReply`], which only the drone that sent the join
+ * can read and only the ground station can have made.
+ */
+@Serializable
+data class SealedAnswer(
+    val nonce: String,
+    val sealed: String,
+)
+
+/**
+ * What a drone posts to [`super::JOIN_ROUTE`]: a [`JoinRequest`] only the
+ * ground station can read. `ados_link_model::join_seal` makes and opens it.
+ */
+@Serializable
+data class SealedJoin(
+    @SerialName("eph_pub") val ephPub: String,
+    val nonce: String,
+    val sealed: String,
+    val v: Long,
+)
+
+/**
+ * A relay secret only the drone that named the key can read.
+ */
+@Serializable
+data class SealedSecret(
+    @SerialName("eph_pub") val ephPub: String,
+    val nonce: String,
+    val sealed: String,
+)
+
+/**
+ * What a drone says about its relay secret. A drone that holds one answers
+ * only a request signed with it.
+ */
+@Serializable
+data class SecretStanding(
+    val held: Boolean,
+    val key: String,
+)
+
+/**
  * `DELETE /recording/{segment}`: the removed file.
  */
 @Serializable
 data class SegmentDeleted(
     val deleted: Boolean,
     val filename: String,
+)
+
+/**
+ * The `POST /fleet/select` body. Unknown keys are refused: a misspelt
+ * `device_id` would otherwise read as selecting nothing.
+ */
+@Serializable
+data class SelectRequest(
+    val confirm: Boolean? = null,
+    @SerialName("device_id") val deviceId: String? = null,
+)
+
+/**
+ * `POST /fleet/select` answer.
+ */
+@Serializable
+data class Selected(
+    @SerialName("device_id") val deviceId: String? = null,
 )
 
 /**
@@ -2121,14 +2404,11 @@ data class SigningCounters(
 )
 
 /**
- * `DELETE /wfb/pair/{device_id}`: the released drone and the fleet roster
- * after the release.
+ * `DELETE /fleet/reserved/{slot}` answer.
  */
 @Serializable
 data class SlotReleased(
-    @SerialName("device_id") val deviceId: String,
     val released: Boolean,
-    val slots: List<JsonElement?>,
 )
 
 /**
@@ -2300,6 +2580,16 @@ data class TicketRequest(
 )
 
 /**
+ * The `POST /fleet/tier` body. Unknown keys are refused: a misspelt `tier`
+ * would otherwise read as handing the drone back.
+ */
+@Serializable
+data class TierRequest(
+    @SerialName("device_id") val deviceId: String,
+    val tier: VideoTier? = null,
+)
+
+/**
  * `GET /tiles`: the field tile packs on this station, sorted by name.
  */
 @Serializable
@@ -2454,21 +2744,11 @@ data class VideoLatency(
 )
 
 /**
- * The applied encoder state, as `GET`, `POST` and `DELETE
- * /api/video/profile` report it. Fields in sorted wire order.
+ * `POST /fleet/members/{device_id}/restart-video` answer.
  */
 @Serializable
-data class VideoProfileState(
-    @SerialName("base_profile") val baseProfile: VideoProfile? = null,
-    @SerialName("bitrate_kbps") val bitrateKbps: Long,
-    @SerialName("ceiling_deferred") val ceilingDeferred: Boolean,
-    @SerialName("ceiling_kbps") val ceilingKbps: Long? = null,
-    @SerialName("encoder_respawns") val encoderRespawns: Long,
-    val fps: Long,
-    val height: Long,
-    val leases: List<VideoProfileLease>,
-    val profile: VideoProfile,
-    val width: Long,
+data class VideoRestarted(
+    val restarted: Boolean,
 )
 
 /**
@@ -2496,6 +2776,26 @@ data class VideoStatus(
     @SerialName("recording_filename") val recordingFilename: String? = null,
     val state: VideoPipelineState,
     @SerialName("whep_url") val whepUrl: String? = null,
+)
+
+/**
+ * The applied encoder state, as `GET`, `POST` and `DELETE
+ * /api/video/tier` report it. Fields in sorted wire order.
+ */
+@Serializable
+data class VideoTierState(
+    @SerialName("base_tier") val baseTier: VideoTier,
+    @SerialName("bitrate_kbps") val bitrateKbps: Long,
+    @SerialName("ceiling_deferred") val ceilingDeferred: Boolean,
+    @SerialName("ceiling_kbps") val ceilingKbps: Long? = null,
+    val dual: Boolean,
+    @SerialName("encoder_respawns") val encoderRespawns: Long,
+    val fps: Long,
+    val height: Long,
+    val leases: List<VideoTierLease>,
+    @SerialName("radio_tier") val radioTier: VideoTier? = null,
+    val tier: VideoTier,
+    val width: Long,
 )
 
 /**
@@ -2654,21 +2954,41 @@ data class AnomalyEvent(
 )
 
 /**
+ * One radio of the hotspot. `id`, `match` and the four settings are the ones a
+ * `PUT .../network/ap` takes, so a client can send a row back changed.
+ */
+@Serializable
+data class ApRadio(
+    val bssid: String? = null,
+    val channel: Long,
+    val clients: List<String>? = null,
+    val error: String? = null,
+    val id: String,
+    val iface: String? = null,
+    val match: String,
+    @SerialName("max_stations") val maxStations: Long,
+    val standard: String,
+    val up: Boolean,
+    @SerialName("width_mhz") val widthMhz: Long,
+)
+
+/**
  * The AP leg of the aggregate network view.
  */
 @Serializable
 data class ApView(
-    val channel: Long? = null,
-    @SerialName("client_uplink_active") val clientUplinkActive: JsonElement? = null,
+    @SerialName("client_uplink_active") val clientUplinkActive: Boolean? = null,
     @SerialName("connected_clients") val connectedClients: List<String>,
     val enabled: Boolean? = null,
     val gateway: String? = null,
-    val `interface`: String? = null,
+    val pending: String? = null,
+    val radios: List<ApRadio>,
     val running: Boolean? = null,
     val ssid: String? = null,
-    @SerialName("standdown_reason") val standdownReason: String? = null,
-    @SerialName("standing_down") val standingDown: Boolean? = null,
-    @SerialName("wifi_phy_count") val wifiPhyCount: JsonElement? = null,
+    @SerialName("standdown_reason") val standdownReason: String,
+    @SerialName("standing_down") val standingDown: Boolean,
+    val warnings: List<String>,
+    @SerialName("wifi_phy_count") val wifiPhyCount: Long? = null,
 )
 
 @Serializable
@@ -2701,6 +3021,11 @@ data class BboxBody(
     val x: Double,
     val y: Double,
 )
+
+/**
+ * The link that carries a drone's traffic to the ground station.
+ */
+typealias Bearer = String
 
 /**
  * The folded WFB bind-session snapshot, as the supervisor's sentinel
@@ -2814,6 +3139,7 @@ data class DashboardFc(
     @SerialName("last_heartbeat") val lastHeartbeat: String? = null,
     val mode: String? = null,
     val rc: Long? = null,
+    @SerialName("system_id_note") val systemIdNote: String? = null,
     val vehicle: String? = null,
     @SerialName("vehicle_id") val vehicleId: Long? = null,
 )
@@ -2960,6 +3286,19 @@ data class EthernetLeg(
 )
 
 /**
+ * The counts a header shows.
+ */
+@Serializable
+data class FleetSummary(
+    val drones: Long,
+    @SerialName("focus_max") val focusMax: Long,
+    @SerialName("focus_used") val focusUsed: Long,
+    val offline: Long,
+    val rtl: Long,
+    val wifi: Long,
+)
+
+/**
  * One attached controller.
  */
 @Serializable
@@ -2997,17 +3336,35 @@ data class HardwareCheckItem(
 )
 
 /**
- * One slot's outcome. A `pending` row is a drone still being called when the
- * report was cut; it is neither a success nor a failure yet.
+ * One radio of the hotspot. Every radio broadcasts the same name and takes the
+ * same passphrase, so a client moves between them on its own.
  */
 @Serializable
-data class HeroSlot(
-    @SerialName("device_id") val deviceId: String,
+data class HotspotRadio(
+    val channel: Long,
+    val id: String,
+    val match: String? = null,
+    @SerialName("max_stations") val maxStations: Long? = null,
+    val standard: WifiStandard? = null,
+    @SerialName("width_mhz") val widthMhz: Long? = null,
+)
+
+/**
+ * One hotspot radio.
+ */
+@Serializable
+data class HotspotView(
+    val bssid: String? = null,
+    @SerialName("busy_pct") val busyPct: Double? = null,
+    val channel: Long,
     val error: String? = null,
-    val ok: Boolean,
-    val pending: Boolean,
-    val profile: String,
-    val slot: Long,
+    val id: String,
+    val iface: String? = null,
+    @SerialName("max_stations") val maxStations: Long,
+    val standard: String,
+    val stations: Long? = null,
+    val up: Boolean,
+    @SerialName("width_mhz") val widthMhz: Long,
 )
 
 /**
@@ -3023,6 +3380,17 @@ data class InstallJob(
  * Where the install job is.
  */
 typealias InstallState = String
+
+/**
+ * One drone that used the invite.
+ */
+@Serializable
+data class JoinedView(
+    @SerialName("at_ms") val atMs: Long,
+    @SerialName("device_id") val deviceId: String,
+    val name: String,
+    val slot: Long,
+)
 
 /**
  * A rule currently firing, or quiet for less than [`HYSTERESIS_MS`].
@@ -3109,6 +3477,18 @@ data class MediamtxStatus(
     @SerialName("stream_name") val streamName: String? = null,
     val tracks: JsonElement? = null,
     @SerialName("webrtc_port") val webrtcPort: Long,
+)
+
+/**
+ * What of a drone's video reaches the ground station.
+ */
+@Serializable
+data class MemberVideo(
+    @SerialName("grid_kbps") val gridKbps: Double? = null,
+    @SerialName("grid_path") val gridPath: String? = null,
+    @SerialName("last_frame_age_ms") val lastFrameAgeMs: Long? = null,
+    @SerialName("main_kbps") val mainKbps: Double? = null,
+    @SerialName("main_path") val mainPath: String? = null,
 )
 
 /**
@@ -3254,6 +3634,7 @@ typealias PackSource = String
  */
 @Serializable
 data class PairedDrone(
+    @SerialName("awaiting_drone") val awaitingDrone: Boolean,
     @SerialName("battery_pct") val batteryPct: JsonElement? = null,
     @SerialName("device_id") val deviceId: String? = null,
     @SerialName("fc_mode") val fcMode: JsonElement? = null,
@@ -3471,6 +3852,7 @@ data class RadioAdapterReport(
     val antenna: String? = null,
     val driver: String,
     @SerialName("fec_rec") val fecRec: Long? = null,
+    val group: String? = null,
     val iface: String,
     val lost: Long,
     val mac: String? = null,
@@ -3480,6 +3862,16 @@ data class RadioAdapterReport(
     @SerialName("tx_active") val txActive: Boolean,
     @SerialName("usb_path") val usbPath: String? = null,
     val verified: Boolean,
+)
+
+/**
+ * One long-range radio adapter.
+ */
+@Serializable
+data class RadioAdapterView(
+    val id: String,
+    val role: String,
+    val up: Boolean,
 )
 
 /**
@@ -3554,6 +3946,19 @@ data class RadioBlock(
     val txVideoStalled: Boolean? = null,
     val txZombieKills: Long? = null,
     val validRxPacketsPerS: Double? = null,
+)
+
+/**
+ * One channel of the long-range radio and the adapters on it.
+ */
+@Serializable
+data class RadioGroupView(
+    val adapters: List<RadioAdapterView>,
+    @SerialName("busy_pct") val busyPct: Double? = null,
+    val channel: Long,
+    val drones: Long,
+    val id: String,
+    @SerialName("loss_pct") val lossPct: Double? = null,
 )
 
 /**
@@ -3647,6 +4052,19 @@ data class RemoteAccessStatus(
 data class RemoteAccessSummary(
     val cloudflare: CloudflareSummary,
     val tailscale: TailscaleSummary,
+)
+
+/**
+ * The slot of a drone that was removed and did not confirm: it may still hold
+ * the fleet's radio key and answer on the slot. Fields in sorted wire order.
+ */
+@Serializable
+data class ReservedSlot(
+    @SerialName("device_id") val deviceId: String,
+    val name: String,
+    val reason: String,
+    @SerialName("removed_at_ms") val removedAtMs: Long,
+    val slot: Long,
 )
 
 /**
@@ -3831,6 +4249,11 @@ data class TailscaleSummary(
     val url: String? = null,
 )
 
+/**
+ * Why the ground station's controls fly no drone.
+ */
+typealias TargetBlock = String
+
 typealias TransitionState = String
 
 @Serializable
@@ -3896,20 +4319,6 @@ data class VideoEncoderConfig(
 typealias VideoPipelineState = String
 
 /**
- * Which attention profile the encoder is running.
- */
-typealias VideoProfile = String
-
-/**
- * One live hero lease. Fields in sorted wire order.
- */
-@Serializable
-data class VideoProfileLease(
-    @SerialName("expires_in_s") val expiresInS: Double? = null,
-    val holder: String,
-)
-
-/**
  * The configured radio (`video.wfb`).
  */
 @Serializable
@@ -3943,6 +4352,22 @@ data class VideoStreamAccess(
     val id: String,
     val role: String,
     @SerialName("whep_url") val whepUrl: String? = null,
+)
+
+/**
+ * How much video a drone sends, from least to most.
+ */
+typealias VideoTier = String
+
+/**
+ * One live lease. Fields in sorted wire order.
+ */
+@Serializable
+data class VideoTierLease(
+    @SerialName("expires_in_s") val expiresInS: Double? = null,
+    val holder: String,
+    val radio: Boolean,
+    val tier: VideoTier,
 )
 
 /**
@@ -4041,6 +4466,11 @@ data class WifiScanNetwork(
 )
 
 /**
+ * The Wi-Fi generation a hotspot radio runs.
+ */
+typealias WifiStandard = String
+
+/**
  * How a zoom `value` is read. No step: ArduPilot's camera library refuses it.
  */
 typealias ZoomType = String
@@ -4120,6 +4550,7 @@ object AgentRoutes {
     val patchPluginsByPluginIdXByRest = AgentRoute("PATCH", "/api/plugins/{plugin_id}/x/{*rest}")
     val postPluginsByPluginIdXByRest = AgentRoute("POST", "/api/plugins/{plugin_id}/x/{*rest}")
     val putPluginsByPluginIdXByRest = AgentRoute("PUT", "/api/plugins/{plugin_id}/x/{*rest}")
+    val getRelayPeerSecret = AgentRoute("GET", "/api/relay/peer-secret")
     val postRelayPeerSecret = AgentRoute("POST", "/api/relay/peer-secret")
     val getRemoteAccessTailscale = AgentRoute("GET", "/api/remote-access/tailscale")
     val postRemoteAccessTailscaleConnect = AgentRoute("POST", "/api/remote-access/tailscale/connect")
@@ -4173,7 +4604,23 @@ object AgentRoutes {
     val getV1GroundStationDisplay = AgentRoute("GET", "/api/v1/ground-station/display")
     val putV1GroundStationDisplay = AgentRoute("PUT", "/api/v1/ground-station/display")
     val postV1GroundStationFactoryReset = AgentRoute("POST", "/api/v1/ground-station/factory-reset")
-    val postV1GroundStationFleetHero = AgentRoute("POST", "/api/v1/ground-station/fleet/hero")
+    val wsV1GroundStationFleetDetectionsWs = AgentRoute("WS", "/api/v1/ground-station/fleet/detections/ws")
+    val deleteV1GroundStationFleetFocus = AgentRoute("DELETE", "/api/v1/ground-station/fleet/focus")
+    val postV1GroundStationFleetFocus = AgentRoute("POST", "/api/v1/ground-station/fleet/focus")
+    val deleteV1GroundStationFleetInvite = AgentRoute("DELETE", "/api/v1/ground-station/fleet/invite")
+    val getV1GroundStationFleetInvite = AgentRoute("GET", "/api/v1/ground-station/fleet/invite")
+    val postV1GroundStationFleetInvite = AgentRoute("POST", "/api/v1/ground-station/fleet/invite")
+    val getV1GroundStationFleetJoin = AgentRoute("GET", "/api/v1/ground-station/fleet/join")
+    val postV1GroundStationFleetJoin = AgentRoute("POST", "/api/v1/ground-station/fleet/join")
+    val getV1GroundStationFleetMembers = AgentRoute("GET", "/api/v1/ground-station/fleet/members")
+    val deleteV1GroundStationFleetMembersByDeviceId = AgentRoute("DELETE", "/api/v1/ground-station/fleet/members/{device_id}")
+    val putV1GroundStationFleetMembersByDeviceId = AgentRoute("PUT", "/api/v1/ground-station/fleet/members/{device_id}")
+    val postV1GroundStationFleetMembersByDeviceIdMove = AgentRoute("POST", "/api/v1/ground-station/fleet/members/{device_id}/move")
+    val postV1GroundStationFleetMembersByDeviceIdRestartVideo = AgentRoute("POST", "/api/v1/ground-station/fleet/members/{device_id}/restart-video")
+    val postV1GroundStationFleetRebalance = AgentRoute("POST", "/api/v1/ground-station/fleet/rebalance")
+    val deleteV1GroundStationFleetReservedBySlot = AgentRoute("DELETE", "/api/v1/ground-station/fleet/reserved/{slot}")
+    val postV1GroundStationFleetSelect = AgentRoute("POST", "/api/v1/ground-station/fleet/select")
+    val postV1GroundStationFleetTier = AgentRoute("POST", "/api/v1/ground-station/fleet/tier")
     val getV1GroundStationGamepads = AgentRoute("GET", "/api/v1/ground-station/gamepads")
     val putV1GroundStationGamepadsPrimary = AgentRoute("PUT", "/api/v1/ground-station/gamepads/primary")
     val getV1GroundStationInput = AgentRoute("GET", "/api/v1/ground-station/input")
@@ -4245,7 +4692,6 @@ object AgentRoutes {
     val postV1GroundStationWfbInviteByIdReject = AgentRoute("POST", "/api/v1/ground-station/wfb/invite/{id}/reject")
     val deleteV1GroundStationWfbPair = AgentRoute("DELETE", "/api/v1/ground-station/wfb/pair")
     val postV1GroundStationWfbPair = AgentRoute("POST", "/api/v1/ground-station/wfb/pair")
-    val deleteV1GroundStationWfbPairByDeviceId = AgentRoute("DELETE", "/api/v1/ground-station/wfb/pair/{device_id}")
     val getV1GroundStationWfbReceiverCombined = AgentRoute("GET", "/api/v1/ground-station/wfb/receiver/combined")
     val getV1GroundStationWfbReceiverRelays = AgentRoute("GET", "/api/v1/ground-station/wfb/receiver/relays")
     val getV1GroundStationWfbRelayStatus = AgentRoute("GET", "/api/v1/ground-station/wfb/relay/status")
@@ -4267,6 +4713,8 @@ object AgentRoutes {
     val putV1NetworkClientJoin = AgentRoute("PUT", "/api/v1/network/client/join")
     val getV1NetworkClientScan = AgentRoute("GET", "/api/v1/network/client/scan")
     val getV1NetworkClientStatus = AgentRoute("GET", "/api/v1/network/client/status")
+    val postV1NetworkFleetAp = AgentRoute("POST", "/api/v1/network/fleet-ap")
+    val postV1NetworkFleetLeave = AgentRoute("POST", "/api/v1/network/fleet-leave")
     val getV1NetworkMacAdapters = AgentRoute("GET", "/api/v1/network/mac/adapters")
     val postV1NetworkMacPin = AgentRoute("POST", "/api/v1/network/mac/pin")
     val deleteV1NetworkMacByIface = AgentRoute("DELETE", "/api/v1/network/mac/{iface}")
@@ -4275,6 +4723,7 @@ object AgentRoutes {
     val postV1PeripheralsByPeripheralIdAction = AgentRoute("POST", "/api/v1/peripherals/{peripheral_id}/action")
     val postV1PeripheralsByPeripheralIdConfig = AgentRoute("POST", "/api/v1/peripherals/{peripheral_id}/config")
     val wsV1PilotStream = AgentRoute("WS", "/api/v1/pilot/stream")
+    val getV1PilotTarget = AgentRoute("GET", "/api/v1/pilot/target")
     val getV1PluginsCatalog = AgentRoute("GET", "/api/v1/plugins/catalog")
     val getV1RadioAdapters = AgentRoute("GET", "/api/v1/radio/adapters")
     val putV1RadioAdaptersRole = AgentRoute("PUT", "/api/v1/radio/adapters/role")
@@ -4313,14 +4762,14 @@ object AgentRoutes {
     val getVideoConfig = AgentRoute("GET", "/api/video/config")
     val postVideoConfig = AgentRoute("POST", "/api/video/config")
     val getVideoLatency = AgentRoute("GET", "/api/video/latency")
-    val deleteVideoProfile = AgentRoute("DELETE", "/api/video/profile")
-    val getVideoProfile = AgentRoute("GET", "/api/video/profile")
-    val postVideoProfile = AgentRoute("POST", "/api/video/profile")
     val postVideoRecordStart = AgentRoute("POST", "/api/video/record/start")
     val postVideoRecordStop = AgentRoute("POST", "/api/video/record/stop")
     val getVideoRoster = AgentRoute("GET", "/api/video/roster")
     val putVideoRoster = AgentRoute("PUT", "/api/video/roster")
     val getVideoSnapshot = AgentRoute("GET", "/api/video/snapshot")
+    val deleteVideoTier = AgentRoute("DELETE", "/api/video/tier")
+    val getVideoTier = AgentRoute("GET", "/api/video/tier")
+    val postVideoTier = AgentRoute("POST", "/api/video/tier")
     val getVisionCapabilities = AgentRoute("GET", "/api/vision/capabilities")
     val postVisionDemand = AgentRoute("POST", "/api/vision/demand")
     val postVisionDesignate = AgentRoute("POST", "/api/vision/designate")
@@ -4337,6 +4786,7 @@ object AgentRoutes {
     val getWfb = AgentRoute("GET", "/api/wfb")
     val postWfbChannel = AgentRoute("POST", "/api/wfb/channel")
     val getWfbHistory = AgentRoute("GET", "/api/wfb/history")
+    val postWfbMove = AgentRoute("POST", "/api/wfb/move")
     val getWfbPair = AgentRoute("GET", "/api/wfb/pair")
     val putWfbPairAutoPair = AgentRoute("PUT", "/api/wfb/pair/auto-pair")
     val getWfbPairLocalBind = AgentRoute("GET", "/api/wfb/pair/local-bind")

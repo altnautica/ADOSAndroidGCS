@@ -2,6 +2,7 @@ package com.altnautica.gcs.feature.cockpit.pilot
 
 import com.altnautica.gcs.core.agent.pilot.PilotFrame
 import com.altnautica.gcs.core.agent.pilot.PilotWire
+import com.altnautica.gcs.core.model.DeviceId
 import com.altnautica.gcs.core.model.PilotAction
 import com.altnautica.gcs.core.model.PilotActionResult
 import com.altnautica.gcs.core.model.PilotInput
@@ -62,6 +63,9 @@ internal interface StickSink {
  * [controlReachable]: a hung main thread, or an operator who can no longer reach Pause,
  * Land or Return, goes silent and the pilot's link-loss action fires. [leave] says `bye`
  * before a deliberate close.
+ *
+ * On a ground station's stream every frame names its [target], and each socket first asks for
+ * that drone's state.
  */
 internal class PilotChannel(
     private val scope: CoroutineScope,
@@ -70,11 +74,15 @@ internal class PilotChannel(
     private val controlReachable: () -> Boolean = { true },
     private val mainTicker: Ticker = MainLooperTicker(TICK_MS),
     private val sid: String = PilotWire.PROCESS_SID,
+    /** The drone every frame is for, on a stream that may carry several. It never changes: another drone gets another channel. */
+    private val target: DeviceId? = null,
+    /** Why the vehicle takes no command on this path, as a refusal code; null while it does. */
+    val refusal: () -> String? = { null },
     private val open: (outgoing: Flow<String>) -> Flow<String>,
 ) : PilotLink, StickSink {
     override val src: String = PilotWire.SRC_ANDROID
 
-    private val bye = PilotWire.bye(src, sid)
+    private val bye = PilotWire.bye(src, sid, target)
 
     /** Completes once the socket took the pending `bye`. */
     @Volatile private var byeSent: CompletableDeferred<Unit>? = null
@@ -107,7 +115,6 @@ internal class PilotChannel(
             return _connected.value && pilotFresh(at, clock.nowMs())
         }
     @Volatile private var lastHbMs: Long? = null
-    private var actionId = 0L
     private var job: Job? = null
     private var connection: Job? = null
 
@@ -139,6 +146,8 @@ internal class PilotChannel(
     suspend fun leave() {
         if (job == null) return
         if (_connected.value) {
+            // Sticks that still stream are let go first: the pilot of this target gets no more of them.
+            if (lastInputMs != null) release()
             val sent = CompletableDeferred<Unit>().also { byeSent = it }
             if (outgoing.trySend(bye).isSuccess) withTimeoutOrNull(BYE_FLUSH_MS) { sent.await() }
         }
@@ -147,6 +156,7 @@ internal class PilotChannel(
 
     /** The outgoing frames as the socket takes them; a `bye` counts as sent once taken. */
     private fun sentFrames(): Flow<String> = flow {
+        target?.let { emit(PilotWire.subscribe(it)) }
         outgoing.receiveAsFlow().collect { text ->
             emit(text)
             if (text === bye) byeSent?.complete(Unit)
@@ -228,7 +238,7 @@ internal class PilotChannel(
         val last = lastInputMs
         val hb = lastHbMs
         if ((last == null || now - last >= HB_MS) && (hb == null || now - hb >= HB_MS)) {
-            if (outgoing.trySend(PilotWire.hb(src, sid)).isSuccess) lastHbMs = now
+            if (outgoing.trySend(PilotWire.hb(src, sid, target)).isSuccess) lastHbMs = now
         }
     }
 
@@ -241,34 +251,33 @@ internal class PilotChannel(
         if (!_connected.value) return
         val now = clock.nowMs()
         seq = (seq + 1) and MAX_U32
-        if (outgoing.trySend(PilotWire.input(src, sid, session, seq, now, frame)).isSuccess) lastInputMs = now
+        if (outgoing.trySend(PilotWire.input(src, sid, session, seq, now, frame, target)).isSuccess) lastInputMs = now
     }
 
     override fun release() {
         lastInputMs = null
-        if (_connected.value) outgoing.trySend(PilotWire.release(src, sid, session))
+        if (_connected.value) outgoing.trySend(PilotWire.release(src, sid, session, target))
     }
 
     override suspend fun action(action: PilotAction): PilotActionResult {
         if (!_connected.value) return PilotActionResult.Unavailable
-        val id = synchronized(this) { (++actionId).toString() }
+        val id = PilotWire.newActionId()
         return coroutineScope {
             // Listen before sending: the results flow keeps no replay.
             val answer = async(start = CoroutineStart.UNDISPATCHED) {
                 withTimeoutOrNull(ACTION_ANSWER_MS) { _results.first { it.id == id } }
             }
-            if (!outgoing.trySend(PilotWire.action(action, src, sid, id)).isSuccess) {
+            if (!outgoing.trySend(PilotWire.action(action, src, sid, id, target)).isSuccess) {
                 answer.cancel()
                 return@coroutineScope PilotActionResult.Unavailable
             }
-            val r = answer.await() ?: return@coroutineScope PilotActionResult.NoAnswer
-            if (r.ok) PilotActionResult.Accepted else PilotActionResult.Refused(r.err)
+            answer.await()?.toResult() ?: PilotActionResult.NoAnswer
         }
     }
 
     override fun takeSession(): Boolean {
         if (!_connected.value) return false
-        return outgoing.trySend(PilotWire.sessionTake(src, sid, session)).isSuccess
+        return outgoing.trySend(PilotWire.sessionTake(src, sid, session, target)).isSuccess
     }
 
     companion object {

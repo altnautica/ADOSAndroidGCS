@@ -195,6 +195,16 @@ private fun BannerShell(icon: ImageVector, tint: Color, tag: String, content: @C
     }
 }
 
+/** No command reaches the drone until something is updated; [text] says what. */
+@Composable
+fun CommandsOffBanner(text: String, modifier: Modifier = Modifier) {
+    Box(modifier) {
+        BannerShell(Icons.Outlined.LinkOff, AdosTheme.colors.statusError, "flow-commands-off") {
+            Text(text, color = LocalChrome.current.text, style = MaterialTheme.typography.titleSmall)
+        }
+    }
+}
+
 /** The transient full-width handover and status banner. */
 @Composable
 fun HandoverBanner(banner: PilotBanner, modifier: Modifier = Modifier) {

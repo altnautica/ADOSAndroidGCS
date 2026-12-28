@@ -7,6 +7,9 @@ sealed interface CockpitEvent {
     data object RecordingFailed : CockpitEvent
     data object ChecklistOverridden : CockpitEvent
 
+    /** The ground station does not give this drone full-quality video, so the small stream stays; [reason] is the station's own sentence, when it gave one. */
+    data class FullQualityUnavailable(val reason: String?) : CockpitEvent
+
     /** A target action refused before running; [reasonKey] is a skill reason key or extension text. */
     data class TargetRefused(val reasonKey: String) : CockpitEvent
 

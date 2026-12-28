@@ -14,6 +14,7 @@
     <string name="link_reason_not_paired">This drone is not paired with this device</string>
     <string name="link_reason_pin_required">The drone asks for its pairing PIN</string>
     <string name="link_reason_armed">The drone is armed. Disarm and try again</string>
+    <string name="link_reason_target_outdated">Update this drone: its software is too old to take commands over the radio</string>
     <string name="link_reason_denied">The flight controller refused the request</string>
     <string name="link_reason_temporarily_rejected">The flight controller cannot do this right now. Try again shortly</string>
     <string name="link_reason_sticks_not_moved">Move both sticks to every corner first. Each stick channel must travel at least 200 µs</string>

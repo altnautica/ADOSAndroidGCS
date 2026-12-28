@@ -2,6 +2,7 @@ package com.altnautica.gcs.core.agent.node
 
 import android.os.SystemClock
 import android.util.Log
+import com.altnautica.gcs.core.agent.AgentClient
 import com.altnautica.gcs.core.agent.AgentClientFactory
 import com.altnautica.gcs.core.agent.discovery.DiscoveredAgent
 import com.altnautica.gcs.core.agent.discovery.LanDiscovery
@@ -35,7 +36,7 @@ import javax.inject.Singleton
 /**
  * One shared `/api/status/full` poller per paired node, running only while
  * observed: every 3 s on the LAN, every 10 s through a relay. A ground station
- * is also asked for its carried drone.
+ * is also asked for its carried drone and its fleet.
  *
  * A refused key is reported on the poll ([NodePoll.keyRefused]) and asked again
  * only every [UNAUTHORIZED_INTERVAL_MS]; an unreachable node is asked less often
@@ -68,6 +69,13 @@ class AgentStatusRepository internal constructor(
         shared
     }
 
+    /** [poll] with the station's fleet read into it. A failed read keeps what [last] had, with its age; one without the route is marked [NodePoll.fleetUnsupported]. */
+    private suspend fun withFleet(poll: NodePoll, client: AgentClient, last: NodePoll): NodePoll =
+        when (val r = client.groundStation.fleet.members()) {
+            is AgentResult.Ok -> poll.copy(fleet = r.value.members, fleetAtMs = clock())
+            is AgentResult.Err -> if (r.error == AgentError.FeatureAbsent) poll.copy(fleetUnsupported = true) else poll.copy(fleet = last.fleet, fleetAtMs = last.fleetAtMs)
+        }
+
     private fun poll(node: DeviceId): Flow<NodePoll> = flow {
         var last = NodePoll(status = null, lastOkMs = null, carriedDroneId = null, agentVersion = null)
         emit(last)
@@ -86,13 +94,11 @@ class AgentStatusRepository internal constructor(
                 when (val r = client.statusFull()) {
                     is AgentResult.Ok -> {
                         val status = r.value
-                        val paired = if (LanNodeAssembler.profile(status.profile) == NodeProfile.GroundStation) {
-                            client.groundStation.status().getOrNull()?.pairedDrone
-                        } else {
-                            null
-                        }
+                        val station = LanNodeAssembler.profile(status.profile) == NodeProfile.GroundStation
+                        val paired = if (station) client.groundStation.status().getOrNull()?.pairedDrone else null
                         val version = client.version().getOrNull()?.agentVersion
-                        last = NodePoll(status, clock(), paired?.deviceId, version ?: status.version, paired)
+                        val read = NodePoll(status, clock(), paired?.deviceId, version ?: status.version, paired)
+                        last = if (station) withFleet(read, client, last) else read
                         lastError = null
                         unreachable = 0
                     }

@@ -18,6 +18,7 @@ dependencies {
     implementation(projects.core.data)
     implementation(projects.core.demo)
     implementation(projects.core.skills)
+    implementation(projects.core.video)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)

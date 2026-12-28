@@ -1,13 +1,20 @@
 package com.altnautica.gcs.feature.cockpit.pilot
 
 import com.altnautica.gcs.core.agent.nav.AutonomyFeedApi
+import com.altnautica.gcs.core.agent.pilot.PilotWire
 import com.altnautica.gcs.core.model.ControlMode
 import com.altnautica.gcs.core.model.DeviceId
 import com.altnautica.gcs.core.model.PhoneRadioUplink
 import com.altnautica.gcs.core.model.PilotState
 import com.altnautica.gcs.core.skills.controls.ControlsRepository
+import com.altnautica.gcs.core.model.NodeSummary
 import com.altnautica.gcs.core.model.Reach
+import com.altnautica.gcs.core.model.inFleetOf
+import com.altnautica.gcs.core.model.BlockReason
 import com.altnautica.gcs.core.skills.MonotonicClock
+import com.altnautica.gcs.core.skills.hud.SpecText
+import com.altnautica.gcs.core.skills.hud.refusalText
+import com.altnautica.gcs.feature.cockpit.CockpitEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -19,6 +26,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -67,7 +75,8 @@ fun newestPilot(a: PilotState?, b: PilotState?): PilotState? = when {
 
 /**
  * The flown vehicle's pilot channel and pilot state. One [PilotChannel] runs per flown
- * node while this object's scope lives; it is replaced when the node changes. [state]
+ * node and path while this object's scope lives; it is replaced when either changes
+ * ([pilotPath]), so nothing queued for one drone is ever sent or read as another's. [state]
  * is the newest of the channel's state and the navigation stream's `pilot` kind.
  *
  * Channels run in their own scope on the same dispatcher, so a channel closed with its
@@ -83,6 +92,8 @@ internal class CockpitPilot(
     navPilot: StateFlow<PilotState?>,
     /** How the flown vehicle is reached, or null without one. */
     reach: Flow<Reach?>,
+    /** The flown vehicle's node, or null while no source lists it. */
+    vehicleNode: Flow<NodeSummary?> = flowOf(null),
     /** Where pilot frames are parsed ([PilotChannel]). */
     private val parseContext: CoroutineContext = EmptyCoroutineContext,
     /** True while the link notification's Pause, Land and Return can be reached. */
@@ -96,9 +107,6 @@ internal class CockpitPilot(
 ) {
     private val channelScope = CoroutineScope(scope.coroutineContext.minusKey(Job) + SupervisorJob())
 
-    /** How the flown vehicle is reached right now. */
-    private val reachNow: StateFlow<Reach?> = reach.stateIn(scope, SharingStarted.Eagerly, null)
-
     /** True while the cockpit screen is resumed: its Pause (brake) is under the operator's finger. */
     @Volatile var resumed: Boolean = false
 
@@ -106,13 +114,23 @@ internal class CockpitPilot(
     fun controlReachable(): Boolean = resumed || notificationReachable()
 
     /** The flown node's pilot channel, or null without a node. */
-    val link: StateFlow<PilotChannel?> = vehicleNodeId
-        .runningFold<DeviceId?, Pair<DeviceId?, PilotChannel?>>(null to null) { (_, old), id ->
+    val link: StateFlow<PilotChannel?> = combine(vehicleNodeId, vehicleNode, reach) { id, node, via -> id?.let { pilotPath(it, node, via) } }
+        .distinctUntilChanged()
+        .runningFold<PilotPath?, PilotChannel?>(null) { old, path ->
             old?.let { channelScope.launch { it.leave() } }
-            id to id?.let { channelFor(it).also(PilotChannel::start) }
+            path?.let { channelFor(it).also(PilotChannel::start) }
         }
-        .map { it.second }
         .stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** The flown drone's ground station cannot give it a link of its own, so nothing is sent. */
+    val stationTooOld: StateFlow<Boolean> = reach.map { it == Reach.Blocked(BlockReason.StationTooOld) }
+        .stateIn(scope, SharingStarted.Eagerly, false)
+
+    /** Takes the stick session over from another surface; returns what to tell the operator when it was not sent. */
+    fun takeSticks(text: SpecText): CockpitEvent? {
+        link.value?.refusal?.invoke()?.let { return CockpitEvent.PilotRefused(text.refusalText(it)) }
+        return CockpitEvent.PilotUnavailable.takeIf { link.value?.takeSession() != true }
+    }
 
     init {
         // The owner is going (the cockpit is closing): the channel leaves on purpose, then its
@@ -134,6 +152,10 @@ internal class CockpitPilot(
         }
     }
 
+    /** The refusal code of a vehicle that takes no command on its path, looked at with every state it sends. */
+    val refusal: StateFlow<String?> = link.flatMapLatest { l -> l?.state?.map { l.refusal() } ?: flowOf(null) }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
     /** True while the pilot channel of the flown node receives frames. */
     val linked: StateFlow<Boolean> = link.flatMapLatest { it?.connected ?: flowOf(false) }
         .stateIn(scope, SharingStarted.Eagerly, false)
@@ -150,21 +172,51 @@ internal class CockpitPilot(
     val stickSink: StateFlow<StickSink?> = combine(link, route) { l, r -> l?.takeIf { r == StickRoute.Pilot } }
         .stateIn(scope, SharingStarted.Eagerly, null)
 
-    private fun channelFor(id: DeviceId) =
-        PilotChannel(channelScope, clock, parseContext, ::controlReachable, ticker()) { outgoing -> pilotStream(id, outgoing) }
+    private fun channelFor(path: PilotPath) =
+        PilotChannel(channelScope, clock, parseContext, ::controlReachable, ticker(), target = path.target, refusal = { refusalOn(path) }) { outgoing -> pilotStream(path, outgoing) }
+
+    private fun refusalOn(path: PilotPath): String? =
+        PilotWire.TARGET_OUTDATED.takeIf { path.overRadio && radio?.outdated(path.drone) == true }
 
     /**
-     * The pilot stream of [id]: over the phone radio when that is the vehicle's only reach
-     * (the link refuses, and the channel retries, while the phone does not hold the uplink),
-     * otherwise the agent's WebSocket.
+     * The pilot stream on [path]: over the phone radio (the link refuses, and the channel
+     * retries, while the phone does not hold the uplink), otherwise an agent's WebSocket.
      */
-    private fun pilotStream(id: DeviceId, outgoing: Flow<String>): Flow<String> = flow {
+    private fun pilotStream(path: PilotPath, outgoing: Flow<String>): Flow<String> = flow {
         val r = radio
-        if (r != null && reachNow.value == Reach.PhoneRadio) {
-            emitAll(RadioPilotLink(r, id, radioInputHz).open(outgoing))
+        if (r != null && path.overRadio) {
+            emitAll(RadioPilotLink(r, path.drone, radioInputHz).open(outgoing))
             return@flow
         }
-        val a = api(id) ?: throw IOException("no agent path to the vehicle")
+        val a = api(path.agent) ?: throw IOException("no agent path to the vehicle")
         emitAll(a.pilotStream(outgoing))
+    }
+}
+
+/** How the pilot of [drone] is reached: the agent whose pilot stream is dialled, unless it goes over the phone's own radio. */
+internal data class PilotPath(
+    val drone: DeviceId,
+    val agent: DeviceId,
+    val overRadio: Boolean = false,
+) {
+    /** Whom the frames name: the drone wherever others may hear them, nobody on its own stream. */
+    val target: DeviceId? get() = drone.takeIf { overRadio || agent != it }
+}
+
+/**
+ * The path to the pilot of [id]: along the vehicle link's [reach], or while none is open the
+ * best way its [node] lists. A drone behind a ground station is flown over that station's own
+ * pilot stream whichever link the station uses to it, so a change of that link never redials.
+ * A fleet drone keeps that path while its station does not answer. Null through a station whose
+ * fleet does not list the drone: it could hand the frames to another.
+ */
+internal fun pilotPath(id: DeviceId, node: NodeSummary?, reach: Reach?): PilotPath? {
+    val listed = node?.takeIf { it.id == id }
+    val via = reach?.takeIf { it !is Reach.Blocked }
+        ?: listed?.reaches?.firstOrNull { it !is Reach.Blocked }
+        ?: listed?.fleet?.let { Reach.ViaGround(it.groundId) }
+    return when (via) {
+        is Reach.ViaGround -> PilotPath(id, via.groundId).takeIf { listed?.inFleetOf(via.groundId) == true }
+        else -> PilotPath(id, id, overRadio = via == Reach.PhoneRadio)
     }
 }

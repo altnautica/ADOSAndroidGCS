@@ -146,7 +146,8 @@ class AgentHttp @Inject constructor(
 
     /**
      * Send one request. [slowCall] selects the 15 s budget used for relayed
-     * calls and for writes that restart a service on the agent. The body is
+     * calls and for writes that restart a service on the agent; [waitS] sets a
+     * longer wait for the answer of one call that needs it. The body is
      * read on the IO pool, so callers on the main thread (a composable's
      * effect) never touch the socket.
      */
@@ -157,6 +158,7 @@ class AgentHttp @Inject constructor(
         query: Map<String, String?> = emptyMap(),
         jsonBody: String? = null,
         slowCall: Boolean = false,
+        waitS: Long? = null,
     ): AgentResult<AgentResponse> {
         val url = endpoint.url(path, query)
         if (endpoint.overRadio) return overRadio(endpoint, method, url, jsonBody)
@@ -168,7 +170,11 @@ class AgentHttp @Inject constructor(
         val request = Request.Builder().url(url).method(method, body).apply {
             endpoint.apiKey?.let { header(KEY_HEADER, it) }
         }.build()
-        val client = if (slowCall || endpoint.isRelayed) slow else lan
+        val client = when {
+            waitS != null -> slow.newBuilder().readTimeout(waitS, TimeUnit.SECONDS).build()
+            slowCall || endpoint.isRelayed -> slow
+            else -> lan
+        }
         return try {
             withContext(Dispatchers.IO) {
                 client.newCall(request).await().use { response ->

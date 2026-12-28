@@ -26,7 +26,7 @@ import kotlinx.coroutines.withContext
 class MavlinkLogService(private val link: MavlinkLink) : LogService {
 
     override suspend fun list(): LogListResult {
-        val target = link.target.value ?: return LogListResult.Failed(REASON_NO_LINK)
+        val target = link.target.value ?: return LogListResult.Failed(MavlinkLink.REASON_NO_LINK)
         return link.withInbox({ it is LogEntryMsg }) { inbox ->
             val entries = sortedMapOf<Int, LogEntry>()
             var expected = -1
@@ -50,7 +50,7 @@ class MavlinkLogService(private val link: MavlinkLink) : LogService {
     override fun download(entry: LogEntry, destination: File): Flow<LogDownloadProgress> = channelFlow {
         val target = link.target.value
         if (target == null) {
-            send(LogDownloadProgress.Failed(REASON_NO_LINK, 0))
+            send(LogDownloadProgress.Failed(MavlinkLink.REASON_NO_LINK, 0))
             return@channelFlow
         }
         destination.parentFile?.mkdirs()
@@ -112,7 +112,6 @@ class MavlinkLogService(private val link: MavlinkLink) : LogService {
         const val LIST_IDLE_MS = 2_000L
         const val LIST_RETRIES = 3
         const val PROGRESS_STEP_BYTES = 64L * 1024
-        const val REASON_NO_LINK = "noFcLink"
         const val REASON_WRITE = "writeFailed"
         const val REASON_TIMEOUT = "timeout"
     }

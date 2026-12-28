@@ -9,6 +9,7 @@ import com.altnautica.gcs.core.mavlink.messages.ParamRequestRead
 import com.altnautica.gcs.core.mavlink.messages.ParamSet
 import com.altnautica.gcs.core.mavlink.messages.ParamValue as ParamValueMsg
 import com.altnautica.gcs.core.link.mavlink.ElapsedClock
+import com.altnautica.gcs.core.link.mavlink.MavlinkLink
 import com.altnautica.gcs.core.link.mavlink.TransportMavlinkLink
 import com.altnautica.gcs.core.link.mavlink.VehicleTarget
 import com.altnautica.gcs.core.link.transport.DemoTransport
@@ -181,7 +182,7 @@ class ParamServiceTest {
     @Test
     fun `a load with no vehicle heartbeat fails as no link`() = runTest {
         val link = TransportMavlinkLink(backgroundScope, ElapsedClock { testScheduler.currentTime })
-        assertEquals(ParamLoadResult.Failed(MavlinkParamService.REASON_NO_LINK), MavlinkParamService(backgroundScope, link).refresh())
+        assertEquals(ParamLoadResult.Failed(MavlinkLink.REASON_NO_LINK), MavlinkParamService(backgroundScope, link).refresh())
     }
 
     @Test

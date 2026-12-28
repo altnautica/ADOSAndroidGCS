@@ -19,6 +19,12 @@ interface PhoneRadioUplink {
     /** Whether [node] is heard on the phone radio now. */
     fun hears(node: DeviceId): Boolean
 
+    /**
+     * [node] said in its status that it is too old for the commands that name one drone, and takes
+     * no others. False while it has not described itself.
+     */
+    fun outdated(node: DeviceId): Boolean
+
     /** One `pilot.v1` request body for [node]'s pilot, sent as one datagram; false when it could not go out. */
     fun sendPilot(node: DeviceId, body: ByteArray): Boolean
 

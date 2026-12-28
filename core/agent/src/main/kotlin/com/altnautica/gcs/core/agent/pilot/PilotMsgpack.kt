@@ -1,4 +1,4 @@
-package com.altnautica.gcs.feature.cockpit.pilot
+package com.altnautica.gcs.core.agent.pilot
 
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -15,7 +15,7 @@ import java.math.BigInteger
  * every non-integer number as a 64-bit float, strings and containers with the
  * shortest header), and a pilot message decodes back to JSON.
  */
-internal object PilotMsgpack {
+object PilotMsgpack {
 
     fun encode(e: JsonElement): ByteArray = ByteArrayOutputStream().also { write(it, e) }.toByteArray()
 

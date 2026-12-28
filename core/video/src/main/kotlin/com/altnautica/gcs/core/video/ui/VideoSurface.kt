@@ -38,6 +38,7 @@ import org.webrtc.EglRenderer
 import org.webrtc.GlRectDrawer
 import org.webrtc.RendererCommon
 import org.webrtc.SurfaceViewRenderer
+import org.webrtc.VideoSink
 
 /**
  * Main feed draws on a SurfaceView; a picture-in-picture second stream on a TextureView.
@@ -100,7 +101,17 @@ fun VideoSurface(
 }
 
 /**
- * The view for one session. Keyed on [handle]: when the source changes at the
+ * What a view is kept for. Sessions that show the same fleet drone share one view, so a change
+ * of quality or path keeps the last picture up; any other session gets a view of its own, and
+ * one drone's picture never stays under another's name.
+ */
+private fun viewKey(handle: VideoSessionHandle): Any {
+    val member = (handle.source as? VideoSource.AgentWhep)?.member
+    return if (member != null && handle.output is VideoOutput.Sinks) member else handle
+}
+
+/**
+ * The view for one session, or for one fleet drone ([viewKey]): when the source changes at the
  * same call site (stream tabs, main/PiP swap) the old renderer is released from
  * the old session and a new one is built for the new session, so the picture
  * on screen is always the session whose state the band reports.
@@ -116,7 +127,7 @@ internal fun VideoSessionView(
     val reporter = remember { ViewReporter() }
     reporter.sink = if (role != VideoSurfaceRole.Main) null else onVideoView
     val report = reporter
-    key(handle) {
+    key(viewKey(handle)) {
         when (val out = handle.output) {
             is VideoOutput.Sinks -> when (role) {
                 VideoSurfaceRole.Main -> SinkSurfaceView(out, modifier, report)
@@ -163,18 +174,20 @@ private fun SinkSurfaceView(out: VideoOutput.Sinks, modifier: Modifier, onView: 
                 init(out.eglContext, null)
                 setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT)
                 setEnableHardwareScaler(true)
-                val renderer = this
+                val feed = SinkFeed(this)
+                tag = feed
                 holder.addCallback(object : SurfaceHolder.Callback {
-                    override fun surfaceCreated(holder: SurfaceHolder) = out.addSink(renderer)
+                    override fun surfaceCreated(holder: SurfaceHolder) = feed.setDrawing(true)
                     override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) = Unit
-                    override fun surfaceDestroyed(holder: SurfaceHolder) = out.removeSink(renderer)
+                    override fun surfaceDestroyed(holder: SurfaceHolder) = feed.setDrawing(false)
                 })
                 onView?.show(this)
             }
         },
+        update = { view -> (view.tag as SinkFeed).show(out) },
         onRelease = { view ->
             onView?.release(view)
-            out.removeSink(view)
+            (view.tag as SinkFeed).setDrawing(false)
             view.release()
         },
     )
@@ -187,13 +200,14 @@ private fun SinkTextureView(out: VideoOutput.Sinks, modifier: Modifier) {
         factory = { ctx: Context ->
             val renderer = EglRenderer("pip")
             renderer.init(out.eglContext, org.webrtc.EglBase.CONFIG_PLAIN, GlRectDrawer())
+            val feed = SinkFeed(renderer)
             TextureView(ctx).apply {
-                tag = renderer
+                tag = feed
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
                         renderer.setLayoutAspectRatio(w.toFloat() / h.coerceAtLeast(1))
                         renderer.createEglSurface(st)
-                        out.addSink(renderer)
+                        feed.setDrawing(true)
                     }
 
                     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
@@ -201,7 +215,7 @@ private fun SinkTextureView(out: VideoOutput.Sinks, modifier: Modifier) {
                     }
 
                     override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
-                        out.removeSink(renderer)
+                        feed.setDrawing(false)
                         renderer.releaseEglSurface { }
                         return true
                     }
@@ -210,12 +224,35 @@ private fun SinkTextureView(out: VideoOutput.Sinks, modifier: Modifier) {
                 }
             }
         },
+        update = { view -> (view.tag as SinkFeed).show(out) },
         onRelease = { view ->
-            val renderer = view.tag as EglRenderer
-            out.removeSink(renderer)
-            renderer.release()
+            val feed = view.tag as SinkFeed
+            feed.setDrawing(false)
+            (feed.sink as EglRenderer).release()
         },
     )
+}
+
+/**
+ * Hands one renderer the pictures of the session it shows. Moving to another session leaves
+ * the renderer's surface alone, so the last picture stays until the first new one is drawn.
+ */
+internal class SinkFeed(val sink: VideoSink) {
+    private var out: VideoOutput.Sinks? = null
+    private var drawing = false
+
+    fun show(next: VideoOutput.Sinks) {
+        if (next === out) return
+        out?.removeSink(sink)
+        out = next
+        if (drawing) next.addSink(sink)
+    }
+
+    /** The renderer joins a session only while it has a surface to draw on. */
+    fun setDrawing(on: Boolean) {
+        drawing = on
+        if (on) out?.addSink(sink) else out?.removeSink(sink)
+    }
 }
 
 @Composable

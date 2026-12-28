@@ -52,6 +52,7 @@ import com.altnautica.gcs.core.model.BlockReason
 import com.altnautica.gcs.core.model.DeviceId
 import com.altnautica.gcs.core.model.NodeProfile
 import com.altnautica.gcs.core.model.NodeSummary
+import com.altnautica.gcs.core.model.hasOwnPairing
 import com.altnautica.gcs.core.model.Reach
 import com.altnautica.gcs.core.link.node.NodeVitals
 import com.altnautica.gcs.core.link.node.canFly
@@ -164,7 +165,7 @@ fun NodeDetailScreen(
                     Icon(Icons.Outlined.Tune, contentDescription = stringResource(R.string.node_parameters))
                 }
             }
-            if (ready != null && NodeTabs.hasAgentLink(ready.node)) {
+            if (ready?.node?.hasOwnPairing == true) {
                 Box(Modifier.adosMenuAnchor(menu)) {
                     IconButton(onClick = { menu.expanded = true }) {
                         Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.node_more))

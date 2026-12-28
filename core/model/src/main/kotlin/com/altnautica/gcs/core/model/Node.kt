@@ -31,8 +31,12 @@ sealed interface Reach {
     data class Blocked(val reason: BlockReason) : Reach
 }
 
-/** Why a known node cannot be reached. [KeyRefused]: the node rejects the key this phone stored at pairing. */
-enum class BlockReason { NotPaired, NoGrant, Offline, ReceiveOnly, KeyRefused }
+/**
+ * Why a known node cannot be reached. [KeyRefused]: the node rejects the key this phone stored at
+ * pairing. [StationTooOld]: its ground station cannot give one drone a link of its own, so what is
+ * sent could reach another.
+ */
+enum class BlockReason { NotPaired, NoGrant, Offline, ReceiveOnly, KeyRefused, StationTooOld }
 
 data class NodeSummary(
     val id: DeviceId,
@@ -47,6 +51,8 @@ data class NodeSummary(
     val lastSeenMs: Long?,
     /** The agent link runs over the operator's Tailscale network rather than the local network. */
     val viaTailnet: Boolean = false,
+    /** Set for a drone of a ground station's fleet, reached through that station. */
+    val fleet: FleetMembership? = null,
 )
 
 /** Producer of nodes for one link family; bound into a Hilt set. */

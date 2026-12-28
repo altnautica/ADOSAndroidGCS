@@ -1,9 +1,11 @@
 package com.altnautica.gcs.feature.node.groundstation
 
 import com.altnautica.gcs.core.agent.AgentClient
+import com.altnautica.gcs.core.agent.groundstation.FleetApi
 import com.altnautica.gcs.core.agent.groundstation.GroundStationApi
 import com.altnautica.gcs.core.agent.http.AgentError
 import com.altnautica.gcs.core.agent.http.AgentResult
+import com.altnautica.gcs.core.agent.model.api.MemberRemoved
 import com.altnautica.gcs.core.link.node.NodeRepository
 import com.altnautica.gcs.core.link.node.NodeVitalsRepository
 import com.altnautica.gcs.core.model.DeviceId
@@ -126,6 +128,43 @@ class GroundStationViewModelTest {
             vm.writes.confirmForce()
             assertNull(vm.state.value.joinNeedsForce)
             assertEquals(listOf(false, true), joinForces)
+        }
+    }
+
+    @Test
+    fun aRemovalTheStationWantsConfirmedIsForcedOnlyAfterTheQuestion() {
+        val drone = DeviceId("drone-1")
+        val obstacles = mapOf(
+            AgentError.Server(409, "The drone is not heard.", FleetApi.NOT_HEARD) to RemovalObstacle.NotHeard,
+            AgentError.Armed(canForce = true) to RemovalObstacle.StationArmed,
+        )
+        obstacles.forEach { (error, why) ->
+            val fleet = mockk<FleetApi> {
+                coEvery { remove(drone, false) } returns AgentResult.Err(error)
+                coEvery { remove(drone, true) } returns AgentResult.Ok(MemberRemoved(confirmed = false, reason = "not heard", removed = true))
+            }
+            every { gsApi.fleet } returns fleet
+            withStation { vm ->
+                vm.removeDrone("drone-1")
+                assertEquals(PendingRemoval("drone-1", why), vm.state.value.removeNeedsForce)
+                assertTrue(vm.writeState.value is WriteState.Failed)
+                coVerify(exactly = 0) { fleet.remove(drone, true) }
+
+                vm.removeDrone("drone-1", force = true)
+                assertNull(vm.state.value.removeNeedsForce)
+                assertEquals(WriteState.Done(WriteLabel(WriteAction.RemoveDrone, "drone-1")), vm.writeState.value)
+            }
+        }
+    }
+
+    @Test
+    fun anArmedDroneIsRefusedWithTheStationsWordsAndNoQuestion() {
+        val refusal = AgentError.Server(409, "The drone is armed. Land and disarm it first.", "E_DRONE_ARMED")
+        every { gsApi.fleet } returns mockk<FleetApi> { coEvery { remove(any(), any()) } returns AgentResult.Err(refusal) }
+        withStation { vm ->
+            vm.removeDrone("drone-1")
+            assertNull(vm.state.value.removeNeedsForce)
+            assertEquals(WriteState.Failed(WriteLabel(WriteAction.RemoveDrone, "drone-1"), refusal, null), vm.writeState.value)
         }
     }
 

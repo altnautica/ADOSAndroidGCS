@@ -29,6 +29,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -106,7 +107,7 @@ fun CockpitRoute(
         leaveGuard.intercept = { proceed -> guardLeave(proceed) }
         onDispose { leaveGuard.intercept = null }
     }
-    // The drone stays on its full-rate video profile while this screen is started; stream
+    // The drone stays on its full-quality video tier while this screen is started; stream
     // drops and retries inside it do not let go.
     LifecycleStartEffect(vm) {
         vm.setFlightViewShown(true)
@@ -141,12 +142,17 @@ fun CockpitRoute(
         onBackCompleted = { requestExit() },
     )
 
+    val resources by rememberUpdatedState(LocalResources.current)
     LaunchedEffect(vm) {
         vm.events.collect { event ->
             when (event) {
                 CockpitEvent.ExitRequested -> requestExit()
                 CockpitEvent.StreamSwitchFailed -> snackbar.showSnackbar(vm.specStrings.format("cockpit.toast.stream_switch_failed"))
                 CockpitEvent.RecordingFailed -> snackbar.showSnackbar(vm.specStrings.format("cockpit.toast.recording_failed"))
+                is CockpitEvent.FullQualityUnavailable -> snackbar.showSnackbar(
+                    event.reason?.takeIf { it.isNotBlank() }?.let { resources.getString(R.string.cockpit_full_quality_unavailable_reason, it) }
+                        ?: resources.getString(R.string.cockpit_full_quality_unavailable),
+                )
                 CockpitEvent.ChecklistOverridden -> snackbar.showSnackbar(vm.specStrings.format("cockpit.toast.checklist_overridden"))
                 is CockpitEvent.TargetRefused ->
                     snackbar.showSnackbar(reasonTextOf(vm.specStrings, event.reasonKey))

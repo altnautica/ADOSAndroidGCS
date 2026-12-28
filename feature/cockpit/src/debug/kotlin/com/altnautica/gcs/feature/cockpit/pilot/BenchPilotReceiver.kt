@@ -68,7 +68,7 @@ class BenchPilotReceiver : BroadcastReceiver() {
             val counted = CountingUplink(radio)
             counters[node] = counted
             val link = RadioPilotLink(counted, DeviceId(node), { hz })
-            val channel = PilotChannel(scope, clock, mainTicker = BenchTicker()) { outgoing -> link.open(outgoing) }
+            val channel = PilotChannel(scope, clock, mainTicker = BenchTicker(), target = DeviceId(node)) { outgoing -> link.open(outgoing) }
             channels[node] = channel
             channel.start()
             scope.launch { channel.state.collect { s -> s?.let { log("state node=$node owner=${it.owner} input_src=${it.inputSrc} input_age_ms=${it.inputAgeMs}") } } }

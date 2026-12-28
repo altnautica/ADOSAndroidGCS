@@ -60,7 +60,7 @@ class CommandService(
     private val locks = ConcurrentHashMap<Int, Mutex>()
 
     override suspend fun run(command: VehicleCommand): CommandResult {
-        val target = link.target.value ?: return CommandResult.Denied(REASON_NO_LINK)
+        val target = link.target.value ?: return CommandResult.Denied(MavlinkLink.REASON_NO_LINK)
         val family = target.family
         return when (command) {
             is VehicleCommand.Arm -> long(MavCmd.MAV_CMD_COMPONENT_ARM_DISARM, 1f, if (command.force) FORCE_ARM else 0f)
@@ -109,7 +109,7 @@ class CommandService(
 
     /** Sends an arbitrary `COMMAND_LONG` with ACK handling (calibration, mission start, …). */
     suspend fun long(command: Int, vararg params: Float): CommandResult {
-        val target = link.target.value ?: return CommandResult.Denied(REASON_NO_LINK)
+        val target = link.target.value ?: return CommandResult.Denied(MavlinkLink.REASON_NO_LINK)
         val p = FloatArray(7) { params.getOrElse(it) { 0f } }
         return exchange(command) { confirmation ->
             CommandLong(
@@ -135,7 +135,7 @@ class CommandService(
         y: Int = 0,
         z: Float = 0f,
     ): CommandResult {
-        val target = link.target.value ?: return CommandResult.Denied(REASON_NO_LINK)
+        val target = link.target.value ?: return CommandResult.Denied(MavlinkLink.REASON_NO_LINK)
         // COMMAND_INT has no confirmation field; retries resend the same message.
         return exchange(command) {
             CommandInt(
@@ -295,7 +295,6 @@ class CommandService(
         const val MAV_DO_REPOSITION_FLAGS_CHANGE_MODE = 1f
         const val MOTOR_TEST_THROTTLE_PERCENT = 0f
 
-        const val REASON_NO_LINK = "noFcLink"
         const val REASON_RECEIVE_ONLY = "receiveOnly"
         const val REASON_NOT_AUTHORIZED = "notAuthorized"
 

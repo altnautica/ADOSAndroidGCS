@@ -173,7 +173,7 @@ class MavlinkParamService(
         // A link opened a moment ago has not seen the vehicle heartbeat yet; give it a few beats.
         val target = link.target.value
             ?: withTimeoutOrNull(TARGET_WAIT_MS) { link.target.filterNotNull().first() }
-            ?: return ParamLoadResult.Failed(REASON_NO_LINK)
+            ?: return ParamLoadResult.Failed(MavlinkLink.REASON_NO_LINK)
         seedOnce(target)
         _loading.value = true
         val startedNs = System.nanoTime()
@@ -252,7 +252,7 @@ class MavlinkParamService(
     }
 
     override suspend fun set(name: String, value: Double): ParamSetResult = writeLock.withLock {
-        val target = link.target.value ?: return ParamSetResult.Failed(REASON_NO_LINK)
+        val target = link.target.value ?: return ParamSetResult.Failed(MavlinkLink.REASON_NO_LINK)
         val known = values[name] ?: read(name) ?: return ParamSetResult.UnknownParam
         val wire = encode(value, known.type)
         link.withInbox({ it is ParamValueMsg && it.paramId == name }) { inbox ->
@@ -335,7 +335,6 @@ class MavlinkParamService(
         const val SET_TIMEOUT_MS = 1_500L
         const val SET_RETRIES = 2
         const val TARGET_WAIT_MS = 5_000L
-        const val REASON_NO_LINK = "noFcLink"
         const val REASON_TIMEOUT = "timeout"
         private const val UINT16_MAX = 0xFFFF
         private const val TAG = "AdosLink"

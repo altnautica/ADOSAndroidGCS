@@ -2,6 +2,7 @@ package com.altnautica.gcs.core.link.text
 
 import android.content.res.Resources
 import androidx.annotation.StringRes
+import com.altnautica.gcs.core.agent.pilot.PilotWire
 import com.altnautica.gcs.core.link.R
 
 /**
@@ -31,6 +32,7 @@ fun knownLinkReasonRes(reason: String?): Int? = when (reason) {
     "rcMapNotLoaded" -> R.string.link_reason_rc_map_not_loaded
     "pinRequired" -> R.string.link_reason_pin_required
     "armed" -> R.string.link_reason_armed
+    PilotWire.TARGET_OUTDATED -> R.string.link_reason_target_outdated
     "denied", "rejected" -> R.string.link_reason_denied
     "temporarily_rejected" -> R.string.link_reason_temporarily_rejected
     "command_long_only", "command_int_only", "unsupported_frame" -> R.string.link_reason_unsupported

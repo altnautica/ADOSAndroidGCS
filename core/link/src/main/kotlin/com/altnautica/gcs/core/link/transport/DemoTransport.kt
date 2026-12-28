@@ -19,7 +19,7 @@ import kotlinx.coroutines.sync.withLock
 /** In-memory link to an [ArduCopterSimulator]: writes are parsed and handled, its frames are delivered. */
 class DemoTransport(
     context: CoroutineContext,
-    options: DemoOptions = DemoOptions(),
+    private val options: DemoOptions = DemoOptions(),
 ) : ChannelTransport(context) {
 
     private val parser = MavlinkFrameParser()
@@ -29,7 +29,7 @@ class DemoTransport(
     val simulator = ArduCopterSimulator(scope, options) { deliver(it) }
 
     /** Frames from the simulated onboard computer, as a companion on the vehicle's own bus. */
-    private val onboard = MavlinkFrameWriter(sysId = ArduCopterSimulator.SYS_ID, compId = COMPANION_COMP_ID)
+    private val onboard = MavlinkFrameWriter(sysId = options.systemId, compId = COMPANION_COMP_ID)
 
     /** The onboard computer's commands, delivered in the order it sent them. */
     private val onboardQueue = Channel<ByteArray>(Channel.UNLIMITED)
@@ -54,7 +54,7 @@ class DemoTransport(
     fun companionCommand(command: Int, p1: Float = 0f, p2: Float = 0f, p7: Float = 0f) {
         val bytes = onboard.encode(
             CommandLong(
-                targetSystem = ArduCopterSimulator.SYS_ID,
+                targetSystem = options.systemId,
                 targetComponent = ArduCopterSimulator.COMP_ID,
                 command = command,
                 param1 = p1,
@@ -72,7 +72,7 @@ class DemoTransport(
     fun companionCommandInt(command: Int, latDeg: Double, lonDeg: Double, altM: Float, p1: Float = 0f, p2: Float = 0f, p4: Float = 0f) {
         val bytes = onboard.encode(
             CommandInt(
-                targetSystem = ArduCopterSimulator.SYS_ID,
+                targetSystem = options.systemId,
                 targetComponent = ArduCopterSimulator.COMP_ID,
                 frame = MavFrame.MAV_FRAME_GLOBAL_RELATIVE_ALT_INT,
                 command = command,

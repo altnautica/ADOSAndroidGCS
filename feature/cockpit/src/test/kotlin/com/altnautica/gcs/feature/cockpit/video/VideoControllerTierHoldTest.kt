@@ -2,18 +2,16 @@ package com.altnautica.gcs.feature.cockpit.video
 
 import com.altnautica.gcs.core.agent.AgentEndpoints
 import com.altnautica.gcs.core.agent.http.AgentResult
-import com.altnautica.gcs.core.agent.model.StatusFull
-import com.altnautica.gcs.core.agent.model.TelemetrySnapshot
-import com.altnautica.gcs.core.agent.model.VideoProfileLease
-import com.altnautica.gcs.core.agent.model.VideoProfileState
+import com.altnautica.gcs.core.agent.model.VideoTierState
 import com.altnautica.gcs.core.model.DeviceId
 import com.altnautica.gcs.core.model.NodeSummary
 import com.altnautica.gcs.core.model.VideoSource
 import com.altnautica.gcs.core.model.VideoState
-import com.altnautica.gcs.core.video.HeroProfileHold
-import com.altnautica.gcs.core.video.VideoProfileAgent
+import com.altnautica.gcs.core.model.VideoTier
 import com.altnautica.gcs.core.video.VideoSessionManager
 import com.altnautica.gcs.core.video.VideoSourceSelector
+import com.altnautica.gcs.core.video.VideoTierAgent
+import com.altnautica.gcs.core.video.VideoTierHold
 import com.altnautica.gcs.feature.cockpit.CockpitEvent
 import com.altnautica.gcs.feature.cockpit.testDroneNode
 import io.mockk.coEvery
@@ -29,25 +27,25 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The flight view holds the drone it plays on the full-rate profile, and lets go when it stops. */
+/** The flight view holds the drone it plays on the full-quality tier, and lets go when it stops. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class VideoControllerHeroHoldTest {
+class VideoControllerTierHoldTest {
 
     private val holder = "android:0123456789abcdef"
 
-    private class RecordingAgent : VideoProfileAgent {
+    private class RecordingAgent : VideoTierAgent {
         val calls = mutableListOf<String>()
-        override suspend fun statusFull(): AgentResult<StatusFull> {
-            calls += "status"
-            return AgentResult.Ok(StatusFull(profile = "drone", telemetry = TelemetrySnapshot(videoProfile = "thumbnail")))
+        override suspend fun videoTier(): AgentResult<VideoTierState> {
+            calls += "read"
+            return AgentResult.Ok(VideoTierState("grid"))
         }
-        override suspend fun setVideoProfile(profile: String, holder: String?, leaseS: Int?): AgentResult<VideoProfileState> {
-            calls += "POST $profile"
-            return AgentResult.Ok(VideoProfileState(profile = profile, leases = listOfNotNull(holder?.let { VideoProfileLease(it, 30.0) })))
+        override suspend fun holdVideoTier(tier: VideoTier, holder: String, ttlS: Int): AgentResult<VideoTierState> {
+            calls += "POST ${tier.wire}"
+            return AgentResult.Ok(VideoTierState(tier.wire))
         }
-        override suspend fun releaseVideoProfile(holder: String): AgentResult<VideoProfileState> {
+        override suspend fun releaseVideoTier(holder: String): AgentResult<VideoTierState> {
             calls += "DELETE"
-            return AgentResult.Ok(VideoProfileState(profile = "thumbnail", leases = emptyList()))
+            return AgentResult.Ok(VideoTierState("grid"))
         }
     }
 
@@ -68,7 +66,8 @@ class VideoControllerHeroHoldTest {
             MutableStateFlow<NodeSummary?>(testDroneNode()),
             mockk<VideoSourceSelector> { every { candidates(any(), any(), any()) } returns sources },
             sessions,
-            HeroProfileHold(backgroundScope, holder) { node -> asked += node; agent },
+            VideoTierHold(backgroundScope, holder) { node -> asked += node; agent },
+            mockk(relaxed = true),
             mockk<AgentEndpoints> { coEvery { endpointFor(any()) } returns null },
             mockk(relaxed = true),
             MutableSharedFlow<CockpitEvent>(),
@@ -88,14 +87,14 @@ class VideoControllerHeroHoldTest {
 
         ctl.setFlightViewShown(true)
         runCurrent()
-        assertEquals("the drone is promoted as the view shows", listOf("status", "POST hero"), agent.calls)
+        assertEquals("the drone is promoted as the view shows", listOf("read", "POST main"), agent.calls)
         assertEquals(listOf(DeviceId("drone-1")), asked)
 
-        advanceTimeBy(HeroProfileHold.RENEW_MS + 1)
-        assertEquals("the lease renews while the view shows", listOf("status", "POST hero", "POST hero"), agent.calls)
+        advanceTimeBy(VideoTierHold.RENEW_MS + 1)
+        assertEquals("the lease renews while the view shows", listOf("read", "POST main", "POST main"), agent.calls)
 
         ctl.setFlightViewShown(false)
-        advanceTimeBy(HeroProfileHold.RELEASE_GRACE_MS + 1)
+        advanceTimeBy(VideoTierHold.RELEASE_GRACE_MS + 1)
         assertEquals("the lease is released after the view leaves", "DELETE", agent.calls.last())
         val settled = agent.calls.size
         advanceTimeBy(60_000)
@@ -110,7 +109,7 @@ class VideoControllerHeroHoldTest {
         val ctl = controller(listOf(droneWhep, VideoSource.PhoneRadio(DeviceId("drone-1"))), state, agent)
         ctl.setFlightViewShown(true)
         runCurrent()
-        // The hero switch respawns the encoder: the stream drops, the session restarts, and so on.
+        // The change of tier respawns the encoder: the stream drops, the session restarts, and so on.
         val cycle = listOf(VideoState.Live(80), VideoState.Failed("ice"), VideoState.Idle, VideoState.Connecting)
         repeat(6) {
             for (s in cycle) {
@@ -119,8 +118,8 @@ class VideoControllerHeroHoldTest {
             }
         }
         assertEquals("never released while the view shows", 0, agent.calls.count { it == "DELETE" })
-        assertEquals("one promotion", 1, agent.calls.count { it == "status" })
-        assertEquals("one POST, then a renewal every 10 s only", 6, agent.calls.count { it == "POST hero" })
+        assertEquals("one promotion", 1, agent.calls.count { it == "read" })
+        assertEquals("one POST, then a renewal every 10 s only", 6, agent.calls.count { it == "POST main" })
     }
 
     @Test

@@ -11,7 +11,7 @@ import com.altnautica.gcs.core.model.Liveness
 import com.altnautica.gcs.core.model.NodeProfile
 import com.altnautica.gcs.core.model.NodeSummary
 import com.altnautica.gcs.core.model.Reach
-import com.altnautica.gcs.core.video.HeroProfileHold
+import com.altnautica.gcs.core.video.VideoTierHold
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
  * Keeps the selected drone's link open while the app is on screen, so the
  * cockpit, parameters and setup screens find a live link instead of dialling
  * one on entry. An armed drone's link is also kept while the app is in the
- * background. A LAN drone is held on the full-rate video profile while the app
+ * background. A LAN drone is held on the full-quality video tier while the app
  * is on screen, so the cockpit's first frame does not wait for an encoder restart.
  *
  * It only observes the vehicle; a Disconnect from the link notification still
@@ -42,7 +42,7 @@ class SelectedLinkHolder @Inject constructor(
     private val selected: SelectedVehicleStore,
     private val nodes: NodeRepository,
     private val vehicles: VehicleRepository,
-    private val heroHold: HeroProfileHold,
+    private val tierHold: VideoTierHold,
     private val endpoints: AgentEndpoints,
 ) {
     private data class Held(val id: DeviceId, val prewarm: Boolean)
@@ -70,17 +70,17 @@ class SelectedLinkHolder @Inject constructor(
                 lastHeld = h.id
                 Log.i(TAG, "selected_hold node=${h.id.value} prewarm=${h.prewarm}")
                 coroutineScope {
-                    if (h.prewarm) launch { holdHero(h.id) }
+                    if (h.prewarm) launch { holdMainTier(h.id) }
                     vehicles.vehicle(h.id).collect {}
                 }
             }
         }
     }
 
-    private suspend fun holdHero(id: DeviceId) {
+    private suspend fun holdMainTier(id: DeviceId) {
         // The same base URL the cockpit passes, so its own hold joins this one without a move.
         val url = endpoints.endpointFor(id)?.baseUrl?.toString() ?: return
-        val release = heroHold.acquire(id, url)
+        val release = tierHold.acquire(id, url)
         try {
             awaitCancellation()
         } finally {

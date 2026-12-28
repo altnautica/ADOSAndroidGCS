@@ -1,5 +1,7 @@
 package com.altnautica.gcs.feature.node.groundstation
 
+import com.altnautica.gcs.core.agent.model.FleetMembersWire
+import com.altnautica.gcs.core.agent.model.ReservedSlotWire
 import com.altnautica.gcs.feature.node.common.arr
 import com.altnautica.gcs.feature.node.common.bool
 import com.altnautica.gcs.feature.node.common.double
@@ -17,7 +19,6 @@ data class CarriedSlot(
     val deviceId: String,
     val pairedAtMs: Long?,
     val systemIdConflict: Boolean,
-    val videoHero: Boolean,
     val relayCredential: String?,
 )
 
@@ -35,17 +36,23 @@ data class CarriedDrones(
     /** Null when the station publishes no relayed status. */
     val peers: List<RelayedPeer>?,
     val primaryDroneId: String?,
+    /** The drone the station's own controls are on, when it reports one. */
+    val selectedId: String? = null,
+    /** What the station says of a drone's link, by device id; only where there is something to say. */
+    val linkNotes: Map<String, String> = emptyMap(),
+    /** Removed drones that did not confirm; each keeps its slot. */
+    val reserved: List<ReservedSlotWire> = emptyList(),
 ) {
     companion object {
-        fun parse(pair: JsonObject?, relayed: JsonObject?, status: JsonObject?): CarriedDrones = CarriedDrones(
+        fun parse(pair: JsonObject?, relayed: JsonObject?, status: JsonObject?, fleet: FleetMembersWire? = null): CarriedDrones = CarriedDrones(
             slots = pair?.arr("slots")?.objects().orEmpty().mapNotNull { s ->
                 val id = s.str("device_id") ?: return@mapNotNull null
                 CarriedSlot(
                     slot = s.int("slot") ?: 0,
                     deviceId = id,
                     pairedAtMs = s.long("paired_at_ms"),
-                    systemIdConflict = s.bool("system_id_conflict") == true,
-                    videoHero = s.bool("video_hero") == true,
+                    // The slot table hears the radio alone, so it only speaks for a drone the fleet table does not list.
+                    systemIdConflict = fleet?.members?.firstOrNull { it.deviceId == id }?.systemIdConflict ?: (s.bool("system_id_conflict") == true),
                     relayCredential = s.str("relay_credential"),
                 )
             }.sortedBy { it.slot },
@@ -54,6 +61,9 @@ data class CarriedDrones(
                 RelayedPeer(id, p.str("name"), p.str("agent_version"), p.bool("status_fresh") == true, p.double("status_age_s"))
             },
             primaryDroneId = status?.obj("paired_drone")?.str("device_id"),
+            selectedId = fleet?.selected,
+            linkNotes = fleet?.members.orEmpty().mapNotNull { m -> m.linkNote?.takeIf { it.isNotBlank() }?.let { m.deviceId to it } }.toMap(),
+            reserved = fleet?.reserved.orEmpty(),
         )
     }
 }
@@ -159,11 +169,44 @@ data class StationUplink(
     }
 }
 
+/** One radio of the access point. Every radio uses the same name and passphrase. */
+data class ApRadio(
+    val id: String,
+    /** The adapter it is tied to, by MAC address or USB port; empty is automatic. */
+    val match: String,
+    /** The interface it runs on; null without an adapter. */
+    val iface: String?,
+    val channel: Int,
+    val widthMhz: Int,
+    val standard: String,
+    val maxStations: Int,
+    val up: Boolean,
+    /** Why it is not on the air, in the station's own words. */
+    val error: String?,
+    /** Null while the station cannot ask the radio. */
+    val clients: Int?,
+) {
+    companion object {
+        fun parse(o: JsonObject): ApRadio? = ApRadio(
+            id = o.str("id") ?: return null,
+            match = o.str("match").orEmpty(),
+            iface = o.str("iface"),
+            channel = o.int("channel") ?: return null,
+            widthMhz = o.int("width_mhz") ?: return null,
+            standard = o.str("standard") ?: return null,
+            maxStations = o.int("max_stations") ?: return null,
+            up = o.bool("up") == true,
+            error = o.str("error"),
+            clients = o.arr("clients")?.size,
+        )
+    }
+}
+
 data class AccessPoint(
     val enabled: Boolean?,
     val running: Boolean?,
     val ssid: String?,
-    val channel: Int?,
+    val radios: List<ApRadio>,
     val clients: Int,
     val standingDown: Boolean,
 )
@@ -191,7 +234,7 @@ data class StationNetwork(
                     enabled = ap.bool("enabled"),
                     running = ap.bool("running"),
                     ssid = ap.str("ssid"),
-                    channel = ap.int("channel"),
+                    radios = ap.arr("radios")?.objects().orEmpty().mapNotNull(ApRadio::parse),
                     clients = ap.arr("connected_clients")?.size ?: 0,
                     standingDown = ap.bool("standing_down") == true,
                 )

@@ -2,6 +2,7 @@ package com.altnautica.gcs.core.extensions.data
 
 import com.altnautica.gcs.core.agent.AgentClient
 import com.altnautica.gcs.core.agent.AgentClientFactory
+import com.altnautica.gcs.core.agent.groundstation.FleetApi
 import com.altnautica.gcs.core.agent.http.AgentError
 import com.altnautica.gcs.core.agent.http.AgentResult
 import com.altnautica.gcs.core.model.DeviceId
@@ -100,8 +101,19 @@ interface ExtensionApi : AutonomyFeedApi {
     val gimbal: com.altnautica.gcs.core.agent.gimbal.GimbalApi? get() = null
 }
 
-/** [ExtensionApi] over the agent REST client. */
-class AgentExtensionApi(private val client: AgentClient, private val sockets: AgentSockets) : ExtensionApi {
+/** The ground station that carries [drone]; [station] is its own agent. */
+class CarriedBy(val station: AgentClient, val drone: DeviceId)
+
+/**
+ * [ExtensionApi] over the agent REST client. A drone [carriedBy] a ground station is reached
+ * through the station's relay, but its detections come from the station's own stream, which
+ * serves it on every link the station has to it.
+ */
+class AgentExtensionApi(
+    private val client: AgentClient,
+    private val sockets: AgentSockets,
+    private val carriedBy: CarriedBy? = null,
+) : ExtensionApi {
     private val p get() = client.plugins
 
     override val gimbal: com.altnautica.gcs.core.agent.gimbal.GimbalApi get() = client.gimbal
@@ -145,8 +157,13 @@ class AgentExtensionApi(private val client: AgentClient, private val sockets: Ag
         is AgentResult.Err -> ApiResult.Err(ExtensionFailure.from(r.error))
     }
 
-    override fun detections(): Flow<String> =
-        sockets.open(client, PluginApi.DETECTIONS_WS_PATH, PluginApi.DETECTIONS_TICKET_SCOPE).textFrames()
+    override fun detections(): Flow<String> {
+        val by = carriedBy ?: return sockets.open(client, PluginApi.DETECTIONS_WS_PATH, PluginApi.DETECTIONS_TICKET_SCOPE).textFrames()
+        return sockets.open(by.station, FleetApi.DETECTIONS_WS_PATH, PluginApi.DETECTIONS_TICKET_SCOPE).textFrames()
+            .mapNotNull { FleetApi.batchOf(it, by.drone) }
+    }
+
+    override val detectionHeldByStream: Boolean get() = carriedBy != null
 
     override fun navStream(outbound: Flow<String>): Flow<String> =
         sockets.open(client, NavApi.STREAM_WS_PATH, NavApi.STREAM_TICKET_SCOPE, outbound).textFrames()
@@ -236,7 +253,9 @@ class AgentExtensionApiProvider @Inject constructor(
 ) : ExtensionApiProvider {
     override suspend fun forNode(node: DeviceId, reach: ExtensionReach): ExtensionApi? = when (reach) {
         ExtensionReach.Lan -> clients.forNode(node)?.let { AgentExtensionApi(it, sockets) }
-        is ExtensionReach.ViaGround -> clients.forCarried(reach.groundId, node)?.let { AgentExtensionApi(it, sockets) }
+        is ExtensionReach.ViaGround -> clients.forNode(reach.groundId)?.let { station ->
+            AgentExtensionApi(clients.forCarried(station, node), sockets, CarriedBy(station, node))
+        }
         ExtensionReach.Unreachable -> null
     }
 }

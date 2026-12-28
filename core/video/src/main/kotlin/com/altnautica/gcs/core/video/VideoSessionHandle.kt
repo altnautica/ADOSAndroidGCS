@@ -53,6 +53,9 @@ interface VideoSessionHandle {
     /** The last second's frame rates at each hop, for diagnostics; null where the path does not measure them. */
     val rates: StateFlow<VideoRates?> get() = NoVideoRates
 
+    /** True while decoded pictures arrive, drawn or not; null where the path decodes only into a surface. */
+    val decoding: StateFlow<Boolean>? get() = null
+
     /** Starts dialling; idempotent. */
     fun start()
 

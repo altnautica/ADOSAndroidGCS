@@ -97,7 +97,8 @@ class StreamCatalog @Inject constructor(
         const val ROSTER_INTERVAL_MS = 30_000L
 
         fun describe(status: StatusFull?, roster: List<JsonObject>): List<StreamDescriptor> {
-            val legs = status?.video?.streams.orEmpty()
+            // The second encode of the primary camera at a lower tier is not another camera.
+            val legs = status?.video?.streams.orEmpty().filter { it.role != "grid" }
             if (legs.size > 1) {
                 return legs.map {
                     StreamDescriptor(

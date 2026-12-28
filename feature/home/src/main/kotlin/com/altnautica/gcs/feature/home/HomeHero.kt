@@ -44,15 +44,21 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import com.altnautica.gcs.core.designsystem.component.AdosButton
 import com.altnautica.gcs.core.designsystem.component.AdosButtonVariant
 import com.altnautica.gcs.core.designsystem.component.EmptyState
 import com.altnautica.gcs.core.designsystem.component.EmptyStateAction
 import com.altnautica.gcs.core.designsystem.component.StatusChip
 import com.altnautica.gcs.core.designsystem.component.StatusLevel
+import com.altnautica.gcs.core.designsystem.component.node.FleetBadges
 import com.altnautica.gcs.core.designsystem.component.node.LivenessChip
 import com.altnautica.gcs.core.designsystem.component.node.ReachBadge
 import com.altnautica.gcs.core.designsystem.component.node.profileIcon
@@ -63,6 +69,12 @@ import com.altnautica.gcs.core.model.DeviceId
 import com.altnautica.gcs.core.link.node.NodeVitals
 import com.altnautica.gcs.core.model.GpsFix
 import com.altnautica.gcs.core.model.NodeProfile
+import com.altnautica.gcs.core.model.NodeSummary
+import com.altnautica.gcs.core.model.VideoSource
+import com.altnautica.gcs.core.model.VideoState
+import com.altnautica.gcs.core.video.ui.VideoSurface
+import com.altnautica.gcs.core.video.ui.VideoSurfaceRole
+import com.altnautica.gcs.core.video.ui.rememberVideoState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -73,15 +85,26 @@ private val FaintIconSize = 220.dp
 internal const val HERO_WIDTH = 0.55f
 
 /**
- * Hero backdrop: the selected vehicle's live still, cropped and dimmed from the left
- * so the text stays readable, or the Home stage (sky, horizon glow and a drifting ground
- * grid) with a faint profile mark when there is no still.
+ * Hero backdrop: the selected vehicle's live still, or for a drone of a ground station's fleet
+ * its small live video, cropped and dimmed from the left so the text stays readable. With
+ * neither, the Home stage (sky, horizon glow and a drifting ground grid) with a faint
+ * profile mark.
  */
 @Composable
-internal fun BoxScope.HeroBackground(card: FleetCard?, thumbnails: (DeviceId) -> Flow<ByteArray?>) {
+internal fun BoxScope.HeroBackground(
+    card: FleetCard?,
+    thumbnails: (DeviceId) -> Flow<ByteArray?>,
+    preview: suspend (NodeSummary) -> VideoSource?,
+) {
     val colors = AdosTheme.colors
     Box(Modifier.matchParentSize().background(colors.bgCanvas))
     val bitmap = if (card?.showThumbnail == true) key(card.node.id) { rememberThumbnail(card.node.id, thumbnails) } else null
+    val video = if (card?.showLiveVideo == true) key(card.node.id) { rememberPreview(card.node, preview) } else null
+    if (video != null) {
+        val description = stringResource(R.string.home_live_video, card!!.node.name)
+        // The small-picture role crops to fill, as the still does.
+        VideoSurface(video, Modifier.matchParentSize().semantics { contentDescription = description }, VideoSurfaceRole.Pip)
+    }
     if (bitmap != null) {
         Image(
             bitmap = bitmap,
@@ -89,12 +112,16 @@ internal fun BoxScope.HeroBackground(card: FleetCard?, thumbnails: (DeviceId) ->
             contentScale = ContentScale.Crop,
             modifier = Modifier.matchParentSize(),
         )
+    }
+    if (bitmap != null || (video != null && rememberVideoState(video).value is VideoState.Live)) {
         Box(
             Modifier.matchParentSize().background(
                 Brush.horizontalGradient(listOf(colors.mediaScrim, colors.mediaScrim.copy(alpha = 0.5f), Color.Transparent)),
             ),
         )
     } else {
+        // Also over a video that is not live, so a stopped one never reads as live.
+        Box(Modifier.matchParentSize().background(colors.bgCanvas))
         StageBackdrop(Modifier.matchParentSize())
         if (card != null) {
             Icon(
@@ -105,6 +132,14 @@ internal fun BoxScope.HeroBackground(card: FleetCard?, thumbnails: (DeviceId) ->
             )
         }
     }
+}
+
+/** The live video of a fleet drone, while Home is on screen: off screen it is let go. */
+@Composable
+private fun rememberPreview(node: NodeSummary, preview: suspend (NodeSummary) -> VideoSource?): VideoSource? {
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val source by produceState<VideoSource?>(initialValue = null, node.fleet?.groundId, node.fleet?.gridPath) { value = preview(node) }
+    return source.takeIf { lifecycle.isAtLeast(Lifecycle.State.STARTED) }
 }
 
 /**
@@ -160,6 +195,7 @@ internal fun HeroInfo(card: FleetCard, fly: SurfaceCard?, modifier: Modifier = M
                 StatusChip(level = StatusLevel.Warning, label = keptAgeLabel(heard), icon = Icons.Outlined.History)
             }
             LivenessChip(node.liveness)
+            node.fleet?.let { FleetBadges(it) }
         }
         node.carriedDroneId?.let {
             Text(stringResource(R.string.home_carries, it.value), style = MaterialTheme.typography.bodySmall, color = colors.fgSecondary)

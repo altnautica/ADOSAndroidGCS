@@ -11,6 +11,9 @@ import kotlinx.serialization.json.JsonObject
  */
 class GroundStationApi internal constructor(private val client: AgentClient) {
 
+    /** The drones this station carries (`/fleet/...`). */
+    val fleet: FleetApi = FleetApi(client)
+
     suspend fun status(): AgentResult<StationStatus> = client.get("$BASE/status", StationStatus.serializer())
 
     suspend fun wfb(): AgentResult<WfbConfig> = client.get("$BASE/wfb", WfbConfig.serializer())

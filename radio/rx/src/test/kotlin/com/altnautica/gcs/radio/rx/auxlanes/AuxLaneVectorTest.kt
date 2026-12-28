@@ -15,10 +15,7 @@ import org.junit.Test
  * ados-config-tunnel), byte for byte.
  */
 class AuxLaneVectorTest {
-    private val vectors: Map<String, ByteArray> =
-        checkNotNull(javaClass.classLoader!!.getResource("ground-vectors/aux-lane.txt")).readText().lines()
-            .filter { it.startsWith("VECTOR ") }
-            .associate { line -> line.split(' ').let { it[1] to hex(it[2]) } }
+    private val vectors = GroundVectors.load()
 
     private fun v(name: String) = checkNotNull(vectors[name]) { "vector $name missing" }
 
@@ -141,7 +138,5 @@ class AuxLaneVectorTest {
 
     private companion object {
         const val SECRET = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
-
-        fun hex(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
     }
 }

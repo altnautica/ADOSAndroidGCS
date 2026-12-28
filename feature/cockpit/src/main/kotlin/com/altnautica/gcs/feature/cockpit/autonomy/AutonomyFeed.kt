@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import com.altnautica.gcs.core.agent.http.AgentResult
 import com.altnautica.gcs.core.agent.nav.AutonomyFeedApi
 import com.altnautica.gcs.core.agent.node.LocalNodeApis
+import com.altnautica.gcs.core.extensions.data.ExtensionReach
 import com.altnautica.gcs.core.extensions.data.ExtensionRepository
 import com.altnautica.gcs.core.extensions.data.PerceptionFeed
 import com.altnautica.gcs.core.model.DeviceId
@@ -27,6 +28,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -65,6 +69,8 @@ internal class AutonomyFeed(
     private val etaCamera: () -> String?,
     /** Where stream frames and detection batches are parsed: off the main thread in the app. */
     private val parseContext: CoroutineContext = EmptyCoroutineContext,
+    /** Whether the detection boxes are on screen. */
+    private val boxesShown: Flow<Boolean> = flowOf(true),
 ) {
     private val _batches = MutableStateFlow<Map<String, DetectionBatch>>(emptyMap())
     val batches: StateFlow<Map<String, DetectionBatch>> = _batches.asStateFlow()
@@ -234,6 +240,14 @@ internal class AutonomyFeed(
             }
             return
         }
+        // A ground station runs the drone's detector for as long as somebody listens, so its
+        // stream is read only while the boxes show.
+        combine(repository.reachOf(id), boxesShown) { reach, shown -> reach.hasAgentPath && (shown || reach !is ExtensionReach.ViaGround) }
+            .distinctUntilChanged()
+            .collectLatest { if (it) sharedDetections(id) }
+    }
+
+    private suspend fun sharedDetections(id: DeviceId) {
         val release = perception.acquire(id)
         try {
             retrying {

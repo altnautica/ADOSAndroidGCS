@@ -4,6 +4,7 @@ import com.altnautica.gcs.core.model.AvoidMode
 import com.altnautica.gcs.core.model.AvoidState
 import com.altnautica.gcs.core.model.BatteryReserve
 import com.altnautica.gcs.core.model.ControlMode
+import com.altnautica.gcs.core.model.DeviceId
 import com.altnautica.gcs.core.model.FollowView
 import com.altnautica.gcs.core.model.GoalKind
 import com.altnautica.gcs.core.model.HandoverGate
@@ -63,18 +64,7 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import java.security.SecureRandom
-
-/** One server frame of the pilot WebSocket (`/api/v1/pilot/stream`). */
-sealed interface PilotFrame {
-    /** `{kind:"pilot", ts_ms, data}` at 10 Hz. */
-    data class State(val tsMs: Long?, val state: PilotState) : PilotFrame
-
-    /** `{kind:"keepalive", ts_ms}` at 1 Hz while idle. */
-    data class Keepalive(val tsMs: Long?) : PilotFrame
-
-    /** `{kind:"action_result", name, id?, ok, err?}`: the pilot's answer to one `action`. */
-    data class ActionResult(val name: String, val id: String?, val ok: Boolean, val err: String?) : PilotFrame
-}
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * The pilot channel's JSON wire: the `pilot` state kind (shared with the navigation
@@ -98,6 +88,21 @@ object PilotWire {
     }
 
     private const val SID_BYTES = 16
+    private val actionIds = AtomicLong()
+
+    /**
+     * An id for one action. A drone on the radio answers by this id alone, whoever asked, so no
+     * other surface and no earlier action may have the same.
+     */
+    fun newActionId(): String = "${PROCESS_SID.take(ACTION_ID_SID_CHARS)}-${actionIds.incrementAndGet()}"
+
+    private const val ACTION_ID_SID_CHARS = 8
+
+    /** The refusal of a drone too old for the commands that name it on the radio. */
+    const val TARGET_OUTDATED = "target_outdated"
+
+    /** The action went out and the drone has not said what became of it. */
+    const val DELIVERY_UNKNOWN = "delivery_unknown"
 
     /** WebSocket path of the pilot channel (needs a [TICKET_SCOPE] ticket). */
     const val STREAM_WS_PATH = "api/v1/pilot/stream"
@@ -372,8 +377,17 @@ object PilotWire {
         )
     }
 
-    /** `{op:"input", src, sid, session, seq, t_ms, axes:[roll,pitch,thr,yaw], buttons}`. */
-    fun input(src: String, sid: String, session: Long, seq: Long, tMs: Long, frame: PilotInput): String = buildJsonObject {
+    // Every client frame takes the drone's device id as [target] on a ground station's own stream,
+    // which may carry several drones, and omits the field when it is null.
+
+    /** `{op:"subscribe", target_device}`: which drone's `state` a ground station sends on this socket. */
+    fun subscribe(target: DeviceId): String = buildJsonObject {
+        put("op", "subscribe")
+        put("target_device", target.value)
+    }.toString()
+
+    /** `{op:"input", src, sid, session, seq, t_ms, axes:[roll,pitch,thr,yaw], buttons, target_device?}`. */
+    fun input(src: String, sid: String, session: Long, seq: Long, tMs: Long, frame: PilotInput, target: DeviceId? = null): String = buildJsonObject {
         put("op", "input")
         put("src", src)
         put("sid", sid)
@@ -390,41 +404,45 @@ object PilotWire {
             },
         )
         put("buttons", frame.buttons)
+        target?.let { put("target_device", it.value) }
     }.toString()
 
-    /** `{op:"release", src, sid, session}`: the pilot brakes to a hold. */
-    fun release(src: String, sid: String, session: Long): String = srcSession("release", src, sid, session)
+    /** `{op:"release", src, sid, session, target_device?}`: the pilot brakes to a hold. */
+    fun release(src: String, sid: String, session: Long, target: DeviceId? = null): String = srcSession("release", src, sid, session, target)
 
-    /** `{op:"session.take", src, sid, session}`: takes the stick session from another surface. */
-    fun sessionTake(src: String, sid: String, session: Long): String = srcSession("session.take", src, sid, session)
+    /** `{op:"session.take", src, sid, session, target_device?}`: takes the stick session from another surface. */
+    fun sessionTake(src: String, sid: String, session: Long, target: DeviceId? = null): String = srcSession("session.take", src, sid, session, target)
 
-    /** `{op:"hb", src, sid}`: keeps this instance's link-loss timer alive while no input streams. */
-    fun hb(src: String, sid: String): String = srcSid("hb", src, sid)
+    /** `{op:"hb", src, sid, target_device?}`: keeps this instance's link-loss timer alive while no input streams. */
+    fun hb(src: String, sid: String, target: DeviceId? = null): String = srcSid("hb", src, sid, target)
 
-    /** `{op:"bye", src, sid}`: this instance leaves on purpose, sent just before a deliberate close. */
-    fun bye(src: String, sid: String): String = srcSid("bye", src, sid)
+    /** `{op:"bye", src, sid, target_device?}`: this instance leaves on purpose, sent just before a deliberate close. */
+    fun bye(src: String, sid: String, target: DeviceId? = null): String = srcSid("bye", src, sid, target)
 
-    /** `{op:"action", name, src, sid, args?, id?}`. */
-    fun action(action: PilotAction, src: String, sid: String, id: String?): String = buildJsonObject {
+    /** `{op:"action", name, src, sid, args?, id?, target_device?}`. */
+    fun action(action: PilotAction, src: String, sid: String, id: String?, target: DeviceId? = null): String = buildJsonObject {
         put("op", "action")
         put("name", action.name)
         put("src", src)
         put("sid", sid)
         if (action.args.isNotEmpty()) put("args", toJson(action.args))
         if (id != null) put("id", id)
+        target?.let { put("target_device", it.value) }
     }.toString()
 
-    private fun srcSid(op: String, src: String, sid: String) = buildJsonObject {
+    private fun srcSid(op: String, src: String, sid: String, target: DeviceId?) = buildJsonObject {
         put("op", op)
         put("src", src)
         put("sid", sid)
+        target?.let { put("target_device", it.value) }
     }.toString()
 
-    private fun srcSession(op: String, src: String, sid: String, session: Long) = buildJsonObject {
+    private fun srcSession(op: String, src: String, sid: String, session: Long, target: DeviceId?) = buildJsonObject {
         put("op", op)
         put("src", src)
         put("sid", sid)
         put("session", session)
+        target?.let { put("target_device", it.value) }
     }.toString()
 
     /** Plain values (maps, lists, strings, numbers, booleans, null, JSON) as JSON. */

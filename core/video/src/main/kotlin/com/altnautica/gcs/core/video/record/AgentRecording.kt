@@ -11,6 +11,7 @@ import com.altnautica.gcs.core.video.VideoRecording
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -19,8 +20,14 @@ import javax.inject.Singleton
 class AgentRecordingProvider @Inject constructor(
     private val clients: AgentClientFactory,
 ) {
-    fun forSource(source: VideoSource.AgentWhep): VideoRecording =
-        AgentRecording(source.node, { clients.forNode(it) })
+    /** One per fleet drone: its streams come and go with quality and path while it records on. */
+    private val members = ConcurrentHashMap<DeviceId, AgentRecording>()
+
+    /** A fleet drone records on board, asked through its ground station. */
+    fun forSource(source: VideoSource.AgentWhep): VideoRecording {
+        val member = source.member ?: return AgentRecording(source.node, { clients.forNode(it) })
+        return members.getOrPut(member) { AgentRecording(member, { clients.forCarried(source.node, it) }, groundStation = false) }
+    }
 }
 
 /**
@@ -33,11 +40,12 @@ class AgentRecording(
     private val node: DeviceId,
     private val client: suspend (DeviceId) -> AgentClient?,
     private val wallClock: () -> Long = System::currentTimeMillis,
+    /** Whether [node] is a ground station; null finds out on the first start. */
+    private var groundStation: Boolean? = null,
 ) : VideoRecording {
 
     private val _state = MutableStateFlow<RecordingState>(RecordingState.Idle)
     override val state: StateFlow<RecordingState> = _state
-    private var groundStation: Boolean? = null
 
     override suspend fun start(): Result<Unit> {
         val c = client(node) ?: return fail("Node is not paired")

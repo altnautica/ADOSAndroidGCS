@@ -3,11 +3,14 @@ package com.altnautica.gcs.core.video
 import com.altnautica.gcs.core.model.BlockReason
 import com.altnautica.gcs.core.model.DeviceId
 import com.altnautica.gcs.core.model.FcVariant
+import com.altnautica.gcs.core.model.FleetBearer
+import com.altnautica.gcs.core.model.FleetMembership
 import com.altnautica.gcs.core.model.Liveness
 import com.altnautica.gcs.core.model.NodeProfile
 import com.altnautica.gcs.core.model.NodeSummary
 import com.altnautica.gcs.core.model.Reach
 import com.altnautica.gcs.core.model.VideoSource
+import com.altnautica.gcs.core.model.VideoTier
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -89,5 +92,32 @@ class VideoSourceSelectorTest {
     @Test
     fun `reachable node that failed names the link`() {
         assertEquals(R.string.video_no_source_all_failed, selector.noSourceReason(node(Reach.Lan)))
+    }
+
+    private fun fleet(grid: String?, main: String?, groundId: DeviceId = ground) =
+        FleetMembership(groundId, 1, FleetBearer.Wifi, -58, VideoTier.Grid, grid, main, systemIdConflict = false, armed = false)
+
+    private fun member(path: String) = VideoSource.AgentWhep(ground, urls.getValue(ground), path, drone)
+
+    @Test
+    fun `a fleet drone plays its own two streams at the station, full quality first`() {
+        val n = node(Reach.ViaGround(ground)).copy(fleet = fleet("d01-grid", "d01-main"))
+        assertEquals(listOf<VideoSource>(member("d01-main"), member("d01-grid")), selector.candidates(n, null) { urls[it] })
+        assertEquals("a list shows the small one", member("d01-grid"), selector.listSource(n) { urls[it] })
+    }
+
+    @Test
+    fun `a fleet drone on the radio has one stream, and one that sends no video has none`() {
+        val radio = node(Reach.ViaGround(ground)).copy(fleet = fleet("d01-rtl", "d01-rtl"))
+        assertEquals(listOf<VideoSource>(member("d01-rtl")), selector.candidates(radio, null) { urls[it] })
+        assertEquals(member("d01-rtl"), selector.listSource(radio) { urls[it] })
+
+        // The station's own default stream may show another drone, so it is never a stand-in.
+        val silent = node(Reach.ViaGround(ground)).copy(fleet = fleet(null, null))
+        assertEquals(emptyList<VideoSource>(), selector.candidates(silent, null) { urls[it] })
+        assertEquals(null, selector.listSource(silent) { urls[it] })
+        val elsewhere = node(Reach.ViaGround(ground)).copy(fleet = fleet("d01-grid", "d01-main", groundId = DeviceId("gs-2")))
+        assertEquals("a drone in another station's fleet", emptyList<VideoSource>(), selector.candidates(elsewhere, null) { urls[it] })
+        assertEquals("a drone in no fleet", null, selector.listSource(node(Reach.Lan)) { urls[it] })
     }
 }

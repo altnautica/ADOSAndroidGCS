@@ -56,6 +56,7 @@ object NodeMerger {
             carriedDroneId = ordered.firstNotNullOfOrNull { it.carriedDroneId },
             lastSeenMs = ordered.mapNotNull { it.lastSeenMs }.maxOrNull(),
             viaTailnet = ordered.any { it.viaTailnet },
+            fleet = ordered.firstNotNullOfOrNull { it.fleet },
         )
     }
 

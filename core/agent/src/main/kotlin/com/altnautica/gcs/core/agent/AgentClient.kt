@@ -18,8 +18,8 @@ import com.altnautica.gcs.core.agent.http.flatMap
 import com.altnautica.gcs.core.agent.model.CommandResponse
 import com.altnautica.gcs.core.agent.model.StatusFull
 import com.altnautica.gcs.core.agent.model.TelemetrySnapshot
-import com.altnautica.gcs.core.agent.model.VideoProfileRequest
-import com.altnautica.gcs.core.agent.model.VideoProfileState
+import com.altnautica.gcs.core.agent.model.VideoTierRequest
+import com.altnautica.gcs.core.agent.model.VideoTierState
 import com.altnautica.gcs.core.agent.model.api.AgentVersion
 import com.altnautica.gcs.core.agent.model.api.BatteryHealth
 import com.altnautica.gcs.core.agent.model.api.ClaimAnswer
@@ -38,6 +38,7 @@ import com.altnautica.gcs.core.agent.pairing.UnpairResponse
 import com.altnautica.gcs.core.agent.nav.NavApi
 import com.altnautica.gcs.core.agent.plugins.PluginApi
 import com.altnautica.gcs.core.model.DeviceId
+import com.altnautica.gcs.core.model.VideoTier
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationStrategy
 import kotlinx.serialization.Serializable
@@ -173,23 +174,25 @@ class AgentClient internal constructor(
     suspend fun stopVideoRecording(): AgentResult<RecordingStopResponse> =
         sendJson("POST", "api/video/record/stop", null, RecordingStopResponse.serializer())
 
+    /** `GET /api/video/tier`: what the drone's encoder runs now. A ground station answers 404. */
+    suspend fun videoTier(): AgentResult<VideoTierState> = get("api/video/tier", VideoTierState.serializer())
+
     /**
-     * `POST /api/video/profile`. With [holder], `hero` creates or renews that holder's lease
-     * for [leaseS] seconds (5-120) and `thumbnail` releases it; without, a plain set of the
-     * drone's base profile. Answers the state the encoder actually applied.
+     * `POST /api/video/tier`: creates or renews [holder]'s lease on [tier] for [ttlS] seconds
+     * (5-120). The highest live lease wins; the answer is what the encoder actually applied.
      */
-    suspend fun setVideoProfile(profile: String, holder: String? = null, leaseS: Int? = null): AgentResult<VideoProfileState> =
+    suspend fun holdVideoTier(tier: VideoTier, holder: String, ttlS: Int): AgentResult<VideoTierState> =
         send(
             "POST",
-            "api/video/profile",
-            VideoProfileRequest.serializer(),
-            VideoProfileRequest(profile, holder, leaseS),
-            VideoProfileState.serializer(),
+            "api/video/tier",
+            VideoTierRequest.serializer(),
+            VideoTierRequest(tier.wire, holder, ttlS),
+            VideoTierState.serializer(),
         )
 
-    /** `DELETE /api/video/profile?holder=<id>`: release [holder]'s hero lease (idempotent). */
-    suspend fun releaseVideoProfile(holder: String): AgentResult<VideoProfileState> =
-        sendJson("DELETE", "api/video/profile", null, VideoProfileState.serializer(), query = mapOf("holder" to holder))
+    /** `DELETE /api/video/tier?holder=<id>`: release [holder]'s lease (idempotent). */
+    suspend fun releaseVideoTier(holder: String): AgentResult<VideoTierState> =
+        sendJson("DELETE", "api/video/tier", null, VideoTierState.serializer(), query = mapOf("holder" to holder))
 
     // ---- pairing and access --------------------------------------------------
 
@@ -282,6 +285,7 @@ class AgentClient internal constructor(
         deserializer: DeserializationStrategy<T>,
         query: Map<String, String?> = emptyMap(),
         slow: Boolean = false,
+        waitS: Long? = null,
     ): AgentResult<T> = http.execute(
         endpoint,
         method,
@@ -289,6 +293,7 @@ class AgentClient internal constructor(
         query,
         jsonBody = body?.let { AgentJson.json.encodeToString(JsonElement.serializer(), it) },
         slowCall = slow,
+        waitS = waitS,
     ).flatMap { decode(it, deserializer) }
 
     internal fun <T> decode(response: AgentResponse, deserializer: DeserializationStrategy<T>): AgentResult<T> {

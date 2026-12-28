@@ -57,6 +57,11 @@ interface MavlinkLink {
 
     /** Encodes and writes [message] from this ground station. */
     suspend fun send(message: MavMessage): WriteResult
+
+    companion object {
+        /** Why nothing can be sent while [target] is null, as a link reason token. */
+        const val REASON_NO_LINK = "noFcLink"
+    }
 }
 
 /** Decoded messages from the target autopilot only; other systems and components are ignored. */
@@ -118,8 +123,12 @@ class TransportMavlinkLink(
             writer.signing = value
         }
 
-    /** Replaces the current transport. Identity is kept: the same vehicle on another path. */
-    suspend fun attach(next: MavlinkByteTransport) {
+    /**
+     * Replaces the current transport. Identity is kept: the same vehicle on another path. With
+     * [oneDrone] the path carries this vehicle's frames alone, so once the known autopilot is
+     * silent, one heard under another system id is the same vehicle with its id changed.
+     */
+    suspend fun attach(next: MavlinkByteTransport, oneDrone: Boolean = false) {
         detach()
         writeLock.withLock {
             transport = next
@@ -132,7 +141,7 @@ class TransportMavlinkLink(
                 val batch = ArrayList<MavlinkFrame>(4)
                 next.incoming.collect { chunk ->
                     parser.feed(chunk) { batch += it }
-                    for (frame in batch) onFrame(frame)
+                    for (frame in batch) onFrame(frame, oneDrone)
                     batch.clear()
                 }
             },
@@ -154,10 +163,12 @@ class TransportMavlinkLink(
         _transportState.value = TransportState.Idle
     }
 
-    private suspend fun onFrame(frame: MavlinkFrame) {
-        if (_target.value == null && frame.msgId == Heartbeat.ID) {
+    private suspend fun onFrame(frame: MavlinkFrame, oneDrone: Boolean) {
+        if (frame.msgId == Heartbeat.ID) {
             val hb = Heartbeat.decode(frame.payload)
-            if (hb.type != MavType.MAV_TYPE_GCS && hb.autopilot != MavAutopilot.MAV_AUTOPILOT_INVALID) {
+            if (hb.type != MavType.MAV_TYPE_GCS && hb.autopilot != MavAutopilot.MAV_AUTOPILOT_INVALID &&
+                (_target.value == null || oneDrone && renamed(frame.sysId))
+            ) {
                 _target.value = VehicleTarget(frame.sysId, frame.compId, hb.autopilot, hb.type)
             }
         }
@@ -170,6 +181,10 @@ class TransportMavlinkLink(
         }
         _frames.emit(frame)
     }
+
+    /** An autopilot under [sysId] on a one-drone path while the target is silent, as after a reboot into another id. */
+    private fun renamed(sysId: Int): Boolean =
+        sysId != _target.value?.sysId && _lastFrameAtMs.value?.let { clock.nowMs() - it > TARGET_SILENCE_MS } == true
 
     override suspend fun send(message: MavMessage): WriteResult = writeLock.withLock {
         val t = transport ?: return WriteResult.Failed("No open link")

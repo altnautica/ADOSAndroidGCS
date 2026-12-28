@@ -1,7 +1,11 @@
 package com.altnautica.gcs.core.model
 
 sealed interface VideoSource {
-    data class AgentWhep(val node: DeviceId, val baseUrl: String, val streamId: String?) : VideoSource
+    /**
+     * A stream of the agent [node], picked by [streamId] when it serves several. [member] is set
+     * when [node] is a ground station and the stream shows that drone of its fleet.
+     */
+    data class AgentWhep(val node: DeviceId, val baseUrl: String, val streamId: String?, val member: DeviceId? = null) : VideoSource
     data class PhoneRadio(val node: DeviceId) : VideoSource
 }
 

@@ -45,6 +45,8 @@ import com.altnautica.gcs.core.designsystem.component.overlay.adosMenuAnchor
 import com.altnautica.gcs.core.designsystem.component.overlay.rememberAdosMenuState
 import com.altnautica.gcs.core.designsystem.theme.AdosTheme
 import com.altnautica.gcs.core.model.DeviceId
+import com.altnautica.gcs.core.model.NodeSummary
+import com.altnautica.gcs.core.model.VideoSource
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -85,6 +87,7 @@ fun HomeRoute(
         onOpenSetupOffer = onOpenSetupOffer,
         onSetupOfferLater = onSetupOfferLater,
         onPair = { id -> onPair(viewModel.pairingHost(id)) },
+        preview = viewModel::preview,
     )
 }
 
@@ -106,6 +109,7 @@ internal fun HomeScreen(
     onOpenSetupOffer: () -> Unit = {},
     onSetupOfferLater: () -> Unit = {},
     onPair: (DeviceId) -> Unit = {},
+    preview: suspend (NodeSummary) -> VideoSource? = { null },
 ) {
     val selected = state.selected
     val selectedId = selected?.node?.id
@@ -155,7 +159,7 @@ internal fun HomeScreen(
 
     if (isLandscape()) {
         Box(modifier.fillMaxSize()) {
-            HeroBackground(selected, thumbnails)
+            HeroBackground(selected, thumbnails, preview)
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 topStrip()
                 setupOffer()
@@ -173,7 +177,7 @@ internal fun HomeScreen(
             // With no vehicles the hero carries both add actions; the row would only repeat one.
             if (state.vehicles.isNotEmpty()) vehicleRow()
             Box(Modifier.fillMaxWidth().weight(0.4f)) {
-                HeroBackground(selected, thumbnails)
+                HeroBackground(selected, thumbnails, preview)
                 hero(Modifier)
             }
             SurfaceGrid(cards, focusSurface, initialFocus, open, Modifier.weight(0.6f))
@@ -247,11 +251,11 @@ private fun homeHints(): List<Hint> {
 /** What the More menu offers for the selected vehicle, in order. */
 internal enum class VehicleMenuAction { Details, PlanFor, Unpair }
 
-/** Unpair is offered only for a node with an agent link, the only kind that can be unpaired. */
+/** Unpair is offered only for a node this phone was paired with. */
 internal fun vehicleMenuActions(card: FleetCard): List<VehicleMenuAction> = buildList {
     add(VehicleMenuAction.Details)
     add(VehicleMenuAction.PlanFor)
-    if (card.hasAgentLink) add(VehicleMenuAction.Unpair)
+    if (card.canUnpair) add(VehicleMenuAction.Unpair)
 }
 
 /** The More menu: actions on the selected vehicle. */

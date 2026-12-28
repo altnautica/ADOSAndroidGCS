@@ -85,9 +85,15 @@
     <string name="gs_write_gnss_base_running">Saving the RTK base…</string>
     <string name="gs_write_gnss_base_done">RTK base saved</string>
     <string name="gs_noun_gnss_base">RTK base</string>
-    <string name="gs_write_release_running">Releasing %1$s…</string>
-    <string name="gs_write_release_done">Released %1$s</string>
-    <string name="gs_noun_slot">Release of %1$s</string>
+    <string name="gs_write_remove_running">Removing %1$s…</string>
+    <string name="gs_write_remove_done">Removed %1$s</string>
+    <string name="gs_noun_remove">Removal of %1$s</string>
+    <string name="gs_write_release_running">Releasing slot %1$s…</string>
+    <string name="gs_write_release_done">Released slot %1$s</string>
+    <string name="gs_noun_slot">Release of slot %1$s</string>
+    <string name="gs_write_select_running">Moving the station controls to %1$s…</string>
+    <string name="gs_write_select_done">Station controls moved to %1$s</string>
+    <string name="gs_noun_select">Move of the station controls to %1$s</string>
     <string name="gs_write_tx_power_running">Changing the transmit power…</string>
     <string name="gs_write_tx_power_done">Transmit power changed</string>
     <string name="gs_noun_tx_power">Transmit power</string>
@@ -132,6 +138,10 @@
     <string name="overview_fc_px4">PX4</string>
     <string name="overview_fc_msp">MSP</string>
     <string name="overview_carried_drone">Carried drone</string>
+    <string name="overview_fleet_link">Link to ground station</string>
+    <string name="overview_fleet_signal">Signal at ground station</string>
+    <string name="overview_fleet_video">Video quality</string>
+    <string name="overview_fleet_note">About the link</string>
     <string name="overview_agent">Agent</string>
     <string name="overview_last_status">Last status</string>
     <string name="overview_seconds_ago">%1$d s ago</string>
@@ -267,13 +277,28 @@
     <string name="gs_carried_not_heard">Not heard</string>
     <string name="gs_carried_slot">Fleet slot</string>
     <string name="gs_carried_relay_credential">Relay credential</string>
-    <string name="gs_carried_video">Video</string>
-    <string name="gs_carried_video_primary">Primary</string>
-    <string name="gs_carried_sysid_conflict">MAVLink system ID conflict</string>
+    <string name="gs_carried_controls">Station controls</string>
+    <string name="gs_carried_controls_here">This drone</string>
+    <string name="gs_carried_select">Put station controls here</string>
+    <string name="gs_carried_select_title">Take the controls off the drone in flight?</string>
+    <string name="gs_carried_select_message">The ground station\'s controller is flying an armed drone. It stops flying it and moves to %1$s.</string>
+    <string name="gs_carried_select_confirm">Move</string>
+    <string name="gs_carried_sysid_conflict">Another drone uses the same MAVLink ID. Programs that address drones by ID are refused</string>
     <string name="gs_carried_agent">Agent version</string>
-    <string name="gs_carried_release">Release slot</string>
-    <string name="gs_carried_release_title">Release this drone?</string>
-    <string name="gs_carried_release_message">%1$s loses its fleet slot on this ground station and must be paired again.</string>
+    <string name="gs_reserved_title">Removed, not confirmed</string>
+    <string name="gs_reserved_message">These drones did not confirm that they were removed. They may still answer, so no new drone gets their slot.</string>
+    <!-- %1$s is a drone, %2$d its slot -->
+    <string name="gs_reserved_slot">%1$s, slot %2$d</string>
+    <string name="gs_reserved_release">Release slot</string>
+    <string name="gs_reserved_release_title">Release slot %1$d?</string>
+    <string name="gs_reserved_release_message">%1$s still has the fleet\'s radio key. If it comes back and another drone has this slot, both can answer one command. Release the slot only when the old drone was set up again or is gone for good.</string>
+    <string name="gs_carried_remove">Remove drone</string>
+    <string name="gs_carried_remove_title">Remove %1$s from this ground station?</string>
+    <string name="gs_carried_remove_message">The drone loses its place in the fleet and its link. It needs a new join file to come back.</string>
+    <string name="gs_carried_force">Remove anyway</string>
+    <string name="gs_carried_force_title">Remove %1$s anyway?</string>
+    <string name="gs_carried_force_unheard">The ground station cannot reach the drone, so the drone keeps the fleet\'s radio key. Its slot stays reserved until you release it.</string>
+    <string name="gs_carried_force_armed">A drone of this ground station is armed or its state is not known. The ground station still refuses to remove a drone that is armed. If it cannot reach this one, it removes it, and the slot stays reserved until you release it.</string>
 
     <string name="gs_radio_link">Link</string>
     <string name="gs_radio_state">State</string>
@@ -323,6 +348,12 @@
     <string name="gs_net_ap_enabled">Access point on</string>
     <string name="gs_net_ap_standing_down">Stood down while the Wi-Fi client is in use</string>
     <string name="gs_net_ap_clients">%1$d connected</string>
+    <!-- %1$s names the Wi-Fi adapter -->
+    <string name="gs_net_ap_radio">Radio %1$s</string>
+    <string name="gs_net_ap_radio_channel">Channel %1$d</string>
+    <string name="gs_net_ap_radio_on">On the air</string>
+    <string name="gs_net_ap_radio_off">Not on the air</string>
+    <string name="gs_net_ap_radio_clients">On the air, %1$d of %2$d connected</string>
     <string name="gs_net_ssid">Network name (SSID)</string>
     <string name="gs_net_passphrase">Passphrase</string>
     <string name="gs_net_passphrase_keep">Leave empty to keep the current one</string>

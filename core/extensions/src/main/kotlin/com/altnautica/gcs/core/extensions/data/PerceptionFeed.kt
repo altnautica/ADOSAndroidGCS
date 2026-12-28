@@ -84,13 +84,11 @@ class PerceptionFeed @Inject constructor(
     fun receiptTimes(node: DeviceId): List<Long> = synchronized(feeds) { feeds[node]?.receipts?.toList().orEmpty() }
 
     private suspend fun run(node: DeviceId, feed: Feed) {
-        var backoff = 1_000L
         while (true) {
             val api = repository.api(node)
             if (api != null) {
                 try {
                     api.detections().collect { text ->
-                        backoff = 1_000L
                         val batch = mapBatch(text) ?: return@collect
                         val received = PerceptionBatch(batch, clock())
                         synchronized(feeds) {
@@ -106,8 +104,7 @@ class PerceptionFeed @Inject constructor(
                     // Dropped stream: reconnect below.
                 }
             }
-            delay(backoff)
-            backoff = (backoff * 2).coerceAtMost(10_000L)
+            delay(RETRY_MS)
         }
     }
 
@@ -169,6 +166,9 @@ class PerceptionFeed @Inject constructor(
         const val DEFAULT_FRAME_HEIGHT = 480.0
         const val STALE_MS = 2_000L
         const val THROUGHPUT_WINDOW_MS = 3_000L
+
+        /** The wait before a stream that ended or did not open is dialled again. */
+        const val RETRY_MS = 3_000L
         private const val MAX_RECEIPTS = 120
 
         /** Arrival rate over the window; null with fewer than two samples. */

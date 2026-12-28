@@ -5,6 +5,7 @@ import com.altnautica.gcs.core.link.calibration.MavlinkCalibrationService
 import com.altnautica.gcs.core.link.param.ParamSetResult
 import com.altnautica.gcs.core.link.command.CommandService
 import com.altnautica.gcs.core.link.log.MavlinkLogService
+import com.altnautica.gcs.core.link.mavlink.MavlinkLink
 import com.altnautica.gcs.core.link.param.MavlinkParamService
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -16,14 +17,13 @@ class LinkReasonTextTest {
     @Test
     fun everyServiceReasonTokenHasOwnWords() {
         val tokens = listOf(
-            CommandService.REASON_NO_LINK,
+            MavlinkLink.REASON_NO_LINK,
             CommandService.REASON_RECEIVE_ONLY,
             CommandService.REASON_NOT_AUTHORIZED,
             MavlinkLogService.REASON_WRITE,
             MavlinkLogService.REASON_TIMEOUT,
-            MavlinkParamService.REASON_NO_LINK,
             MavlinkParamService.REASON_TIMEOUT,
-            "unsupported", "noRcInput", "notWaiting", "failed", "rcMapNotLoaded",
+            "unsupported", "noRcInput", "notWaiting", "failed", "rcMapNotLoaded", "target_outdated",
         )
         tokens.forEach { assertNotEquals(it, R.string.link_reason_unknown, linkReasonRes(it)) }
         assertEquals(R.string.link_reason_no_fc_link, linkReasonRes("noFcLink"))

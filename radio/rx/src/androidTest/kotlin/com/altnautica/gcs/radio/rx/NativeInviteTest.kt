@@ -1,6 +1,7 @@
 package com.altnautica.gcs.radio.rx
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.altnautica.gcs.radio.rx.auxlanes.NativePeerSealer
 import com.altnautica.gcs.radio.rx.invite.InviteContext
 import com.altnautica.gcs.radio.rx.invite.InviteFingerprint
 import com.altnautica.gcs.radio.rx.invite.NativeInviteCipher
@@ -8,6 +9,7 @@ import com.altnautica.gcs.radio.rx.invite.SealedInvite
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,6 +41,19 @@ class NativeInviteTest {
     fun wrongContextDoesNotOpen() {
         val sealed = SealedInvite(hex("gs_ephemeral_public_hex"), hex("nonce_hex"), hex("ciphertext_hex"))
         assertNull(NativeInviteCipher().open(hex("phone_secret_key_hex"), sealed, InviteContext.of("ffffffffffffffffffffffffffffffff")))
+    }
+
+    @Test
+    fun whatIsSealedToAKeyOpensWithItAndIsNeverTheSameTwice() {
+        val pair = NativeInviteCipher().generateKeyPair()
+        val context = "context".toByteArray()
+        val made = List(2) { NativePeerSealer().seal(pair.public, context, "secret".toByteArray())!! }
+        for (m in made) {
+            val opened = NativeInviteCipher().open(pair.secret, SealedInvite(m.ephemeralPublic, m.nonce, m.ciphertext), context)
+            assertEquals("secret", opened!!.decodeToString())
+        }
+        assertFalse(made[0].ciphertext.contentEquals(made[1].ciphertext))
+        assertNull("a low-order key", NativePeerSealer().seal(ByteArray(32), context, "secret".toByteArray()))
     }
 
     @Test

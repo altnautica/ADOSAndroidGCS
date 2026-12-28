@@ -5,7 +5,7 @@ import com.altnautica.gcs.core.agent.pilot.PilotWire
 import com.altnautica.gcs.core.model.PilotState
 import com.altnautica.gcs.feature.cockpit.hud.layers.LayerFrame
 import com.altnautica.gcs.feature.cockpit.hud.layers.LayerParse
-import com.altnautica.gcs.feature.cockpit.pilot.PilotMsgpack
+import com.altnautica.gcs.core.agent.pilot.PilotMsgpack
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement

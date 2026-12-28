@@ -14,6 +14,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.altnautica.gcs.core.agent.model.StatusFull
 import com.altnautica.gcs.core.agent.node.NodePoll
 import com.altnautica.gcs.core.designsystem.component.LoadingState
+import com.altnautica.gcs.core.designsystem.component.node.bearerLabel
+import com.altnautica.gcs.core.designsystem.component.node.tierLabel
 import com.altnautica.gcs.core.designsystem.tokens.AdosSpacing
 import com.altnautica.gcs.core.model.FcVariant
 import com.altnautica.gcs.core.model.GpsFix
@@ -79,6 +81,12 @@ private fun IdentityCard(node: NodeSummary, poll: NodePoll?) {
         KeyValueRow(stringResource(R.string.overview_agent_version), poll?.agentVersion ?: node.agentVersion)
         KeyValueRow(stringResource(R.string.overview_fc), fcLabel(node.fcVariant, poll?.status?.fcVariant))
         node.carriedDroneId?.let { KeyValueRow(stringResource(R.string.overview_carried_drone), it.value) }
+        node.fleet?.let { fleet ->
+            KeyValueRow(stringResource(R.string.overview_fleet_link), stringResource(bearerLabel(fleet.bearer)))
+            KeyValueRow(stringResource(R.string.overview_fleet_signal), fleet.signalDbm.fmtInt(" dBm"))
+            KeyValueRow(stringResource(R.string.overview_fleet_video), fleet.tier?.let { stringResource(tierLabel(it)) })
+            fleet.linkNote?.let { KeyValueRow(stringResource(R.string.overview_fleet_note), it) }
+        }
     }
 }
 

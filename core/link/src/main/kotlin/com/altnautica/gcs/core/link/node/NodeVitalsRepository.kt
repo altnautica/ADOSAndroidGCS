@@ -81,17 +81,25 @@ class NodeVitalsRepository @Inject constructor(
                     satellites = t?.gps?.satellites?.takeIf { it >= 0 },
                 )
             }
-            ground != null -> fresh(agentStatus.observe(ground.groundId)) { poll ->
-                val carried = poll.carriedDrone?.takeIf { it.deviceId == node.id.value }
-                NodeVitals(
-                    batteryPct = carried?.batteryPct?.takeIf { it in 0f..100f }?.roundToInt(),
-                    modeName = carried?.fcMode?.takeIf { it.isNotBlank() },
-                    armed = null,
-                )
-            }
+            // A fleet drone's own link, while something holds it open, knows more than the station's summary.
+            ground != null && node.fleet != null ->
+                combine(openVehicleVitals(node.id), stationSummary(ground.groundId, node.id)) { open, summary ->
+                    if (open == NodeVitals.UNKNOWN) summary else open
+                }
+            ground != null -> stationSummary(ground.groundId, node.id)
             node.reaches.firstOrNull() == Reach.DirectFc -> openVehicleVitals(node.id)
             else -> flowOf(NodeVitals.UNKNOWN)
         }.distinctUntilChanged()
+    }
+
+    /** What [ground] reports of [drone], when it is the drone the station summarises. */
+    private fun stationSummary(ground: DeviceId, drone: DeviceId): Flow<NodeVitals> = fresh(agentStatus.observe(ground)) { poll ->
+        val carried = poll.carriedDrone?.takeIf { it.deviceId == drone.value }
+        NodeVitals(
+            batteryPct = carried?.batteryPct?.takeIf { it in 0f..100f }?.roundToInt(),
+            modeName = carried?.fcMode?.takeIf { it.isNotBlank() },
+            armed = null,
+        )
     }
 
     /**

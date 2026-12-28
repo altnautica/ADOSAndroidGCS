@@ -5,6 +5,7 @@ import com.altnautica.gcs.core.model.DeviceId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -120,6 +122,9 @@ class LayerController(
 
     private val attached = MutableStateFlow<String?>(null)
     private var attachCount = 0
+
+    /** True while a surface on screen shows the detection boxes. */
+    val detecting: Flow<Boolean> = combine(attached, flags) { camera, f -> camera != null && f.isOn(LayerSpec.TARGETS) }
 
     /** True once the vehicle's own saved layer state was restored. */
     private var persisted = false

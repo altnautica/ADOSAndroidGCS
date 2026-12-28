@@ -3,6 +3,8 @@ package com.altnautica.gcs.radio.rx.auxlanes
 import android.util.Log
 import com.altnautica.gcs.core.link.fleet.FleetGroundStore
 import com.altnautica.gcs.core.link.fleet.FleetRequestLane
+import com.altnautica.gcs.core.link.fleet.LaneAnswer
+import com.altnautica.gcs.core.link.fleet.PeerSealer
 import com.altnautica.gcs.core.model.DeviceId
 import com.altnautica.gcs.core.model.PhoneRadioUplink
 import com.altnautica.gcs.core.model.RadioCall
@@ -31,6 +33,8 @@ class SessionUplink @Inject constructor(
     override val transmitting: StateFlow<Boolean> get() = session.transmitting
 
     override fun hears(node: DeviceId): Boolean = session.hears(node)
+
+    override fun outdated(node: DeviceId): Boolean = session.lanes.outdated(node.value)
 
     override fun sendPilot(node: DeviceId, body: ByteArray): Boolean = session.lanes.sendPilot(node.value, body)
 
@@ -66,12 +70,12 @@ class SessionFleetLane @Inject constructor(private val session: PhoneRadioSessio
         contentType: String?,
         body: ByteArray,
         relaySecretHex: String?,
-    ): Int? {
+    ): LaneAnswer? {
         val r = session.lanes.relay.call(deviceId, method, path, contentType, body, relaySecretHex)
-        val status = (r as? RelayResult.Answered)?.response?.status
-        val outcome = status?.toString() ?: "failed:${(r as RelayResult.Failed).reason}"
+        val answer = (r as? RelayResult.Answered)?.response?.let { LaneAnswer(it.status, it.body) }
+        val outcome = answer?.status?.toString() ?: "failed:${(r as RelayResult.Failed).reason}"
         Log.i(TAG, "fleet reconcile $deviceId $method $path status=$outcome")
-        return status
+        return answer
     }
 
     private companion object {
@@ -87,4 +91,7 @@ abstract class RadioLanesModule {
 
     @Binds
     abstract fun fleetLane(impl: SessionFleetLane): FleetRequestLane
+
+    @Binds
+    abstract fun peerSealer(impl: NativePeerSealer): PeerSealer
 }

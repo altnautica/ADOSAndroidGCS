@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 
-/** Publishes the demo drone, Visor and ground station while demo mode is on; always live. */
+/** Publishes the demo drone, Visor and ground station with its fleet while demo mode is on; always live. */
 @Singleton
 class DemoNodeSource @Inject constructor(
     settings: DemoSettings,
@@ -29,7 +29,7 @@ class DemoNodeSource @Inject constructor(
                 drone(heartbeats[DemoIds.DRONE]),
                 agentNode(DemoIds.VISOR, DemoIds.VISOR_NAME, NodeProfile.Visor),
                 agentNode(DemoIds.GROUND, DemoIds.GROUND_NAME, NodeProfile.GroundStation),
-            )
+            ) + DemoFleet.nodes(heartbeats)
         }
     }.distinctUntilChanged()
 

@@ -141,13 +141,29 @@ data class NetworkConfig(
     @SerialName("share_uplink") val shareUplink: Boolean? = null,
 )
 
+/** One radio of the access point: its settings, and what it does now. */
+@Serializable
+data class ApRadioStatus(
+    val id: String,
+    val match: String? = null,
+    val iface: String? = null,
+    val bssid: String? = null,
+    val channel: Int? = null,
+    @SerialName("width_mhz") val widthMhz: Int? = null,
+    val standard: String? = null,
+    @SerialName("max_stations") val maxStations: Int? = null,
+    val up: Boolean? = null,
+    val error: String? = null,
+    /** MAC addresses; null while the station cannot ask the radio. */
+    val clients: List<String>? = null,
+)
+
 @Serializable
 data class ApConfig(
     val enabled: Boolean? = null,
     val running: Boolean? = null,
     val ssid: String? = null,
-    val channel: Int? = null,
-    @SerialName("interface") val iface: String? = null,
+    val radios: List<ApRadioStatus> = emptyList(),
     val gateway: String? = null,
     @SerialName("connected_clients") val connectedClients: List<String>? = null,
 )
@@ -185,6 +201,18 @@ data class ModemStatus(
     val state: String? = null,
 )
 
+/** The settings of one access-point radio, as the station's `network.hotspot.radios` keeps them. */
+@Serializable
+data class ApRadioSettings(
+    val id: String,
+    /** The adapter's MAC address or USB port; empty takes the next free one. */
+    val match: String,
+    val channel: Int,
+    @SerialName("width_mhz") val widthMhz: Int,
+    val standard: String,
+    @SerialName("max_stations") val maxStations: Int,
+)
+
 /**
  * PUT body for /api/v1/ground-station/network/ap. A null field is omitted
  * from the body and left unchanged: enabled=null leaves the AP alone, true
@@ -195,7 +223,8 @@ data class ApUpdate(
     val enabled: Boolean? = null,
     val ssid: String? = null,
     val passphrase: String? = null,
-    val channel: Int? = null,
+    /** Replaces the whole list; an empty one lets the station choose its adapters by itself. */
+    val radios: List<ApRadioSettings>? = null,
     /** The armed override; sent only when true. */
     val force: Boolean? = null,
 )

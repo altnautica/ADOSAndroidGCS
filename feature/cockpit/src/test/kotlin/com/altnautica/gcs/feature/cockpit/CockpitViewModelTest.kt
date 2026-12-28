@@ -3,6 +3,7 @@ package com.altnautica.gcs.feature.cockpit
 import androidx.lifecycle.viewModelScope
 import com.altnautica.gcs.core.agent.AgentEndpoints
 import com.altnautica.gcs.core.agent.video.StreamCatalog
+import com.altnautica.gcs.core.extensions.data.ExtensionReach
 import com.altnautica.gcs.core.extensions.data.ExtensionRepository
 import com.altnautica.gcs.core.extensions.data.PerceptionFeed
 import com.altnautica.gcs.core.extensions.skills.ExtensionSkillContributor
@@ -158,8 +159,12 @@ class CockpitViewModelTest {
             summaries = summaries,
             videoServices = CockpitVideoServices(
                 selector = VideoSourceSelector(emptySet()),
-                sessions = mockk<VideoSessionManager>(relaxed = true) { every { canPlay(any()) } returns (endpoint != null) },
-                heroHold = mockk(relaxed = true),
+                sessions = mockk<VideoSessionManager>(relaxed = true) {
+                    every { canPlay(any()) } returns (endpoint != null)
+                    every { state(any()) } returns flowOf(VideoState.Connecting)
+                },
+                tierHold = mockk(relaxed = true),
+                focusHold = mockk(relaxed = true),
                 endpoints = mockk<AgentEndpoints> { coEvery { endpointFor(any()) } returns endpoint },
                 streamCatalog = streamCatalog,
             ),
@@ -167,7 +172,10 @@ class CockpitViewModelTest {
             clock = clock,
             activator = activator,
             extensionSkills = mockk<ExtensionSkillContributor> { every { targetActions } returns flowOf(emptyList()) },
-            extensions = mockk<ExtensionRepository> { coEvery { api(any()) } returns null },
+            extensions = mockk<ExtensionRepository> {
+                coEvery { api(any()) } returns null
+                every { reachOf(any()) } returns flowOf(ExtensionReach.Unreachable)
+            },
             perception = mockk<PerceptionFeed> {
                 every { acquire(any()) } returns {}
                 every { batches(any()) } returns null

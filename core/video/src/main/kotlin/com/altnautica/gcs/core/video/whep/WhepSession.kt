@@ -60,6 +60,9 @@ class WhepSession(
     private val _rates = MutableStateFlow<VideoRates?>(null)
     override val rates: StateFlow<VideoRates?> = _rates
 
+    private val _decoding = MutableStateFlow(false)
+    override val decoding: StateFlow<Boolean> = _decoding
+
     private val frames = FrameFanout(clock)
     private val backoff = RedialBackoff(initialMs = 500L, maxMs = 8_000L)
 
@@ -181,6 +184,7 @@ class WhepSession(
                 FrameWatchdog.Verdict.Flowing -> {
                     if (!flowed) {
                         flowed = true
+                        _decoding.value = true
                         backoff.reset()
                         Log.i(LINK_TAG, "whep_first_frame at_ms=${now - dialedAt}")
                     }
@@ -217,6 +221,7 @@ class WhepSession(
      * after which the DELETE finds nothing (404) and the release is unconfirmed.
      */
     private suspend fun teardown() {
+        _decoding.value = false
         resource?.let { signaling.delete(it, key) }
         resource = null
         peer?.close()

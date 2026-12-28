@@ -225,7 +225,7 @@ class VehicleRepository @Inject constructor(
                 index = (index + 1) % candidates.size
                 continue
             }
-            v.link.attach(transport)
+            v.link.attach(transport, oneDrone = reach is Reach.ViaGround)
             v.setReach(reach)
             activity.opened(v.id, reach)
             markOpen(v)
@@ -263,7 +263,10 @@ class VehicleRepository @Inject constructor(
             Outcome.Failed("transport_${(it as? TransportState.Failed)?.message ?: it::class.simpleName}")
         }
         val held = heldClosed.filter { v.id in it }.map { Outcome.ReachesChanged }
-        val changed = nodes.filter { it != null && candidatesOf(it) != candidates }.map { Outcome.ReachesChanged }
+        // A ground station whose status goes quiet may still carry the drone: a link that hears it stays.
+        val changed = combine(nodes, ticks(SILENCE_CHECK_MS)) { n, _ -> n }
+            .filter { n -> n != null && candidatesOf(n) != candidates && !(stationQuiet(n, candidates[index]) && hears(v)) }
+            .map { Outcome.ReachesChanged }
         val upgrade = if (index > 0) {
             flow {
                 while (true) {
@@ -287,6 +290,20 @@ class VehicleRepository @Inject constructor(
             emptyFlow()
         }
         return merge(failed, held, changed, upgrade, silent).first()
+    }
+
+    /** No way to [n] is left, only because the station that [reach] goes through stopped answering. */
+    private fun stationQuiet(n: NodeSummary, reach: Reach): Boolean =
+        reach is Reach.ViaGround && n.fleet?.groundId == reach.groundId && candidatesOf(n).isEmpty()
+
+    private fun hears(v: MavlinkVehicle): Boolean =
+        v.link.lastTargetFrameAtMs.value?.let { clock.nowMs() - it <= SILENCE_FALLBACK_MS } == true
+
+    private fun ticks(periodMs: Long): Flow<Unit> = flow {
+        while (true) {
+            emit(Unit)
+            delay(periodMs)
+        }
     }
 
     /** True when [reach] opens within 5 s; the probe transport is closed again. */
@@ -346,6 +363,7 @@ class VehicleRepository @Inject constructor(
                 carriedDroneId = summaries.firstNotNullOfOrNull { it.carriedDroneId },
                 lastSeenMs = summaries.mapNotNull { it.lastSeenMs }.maxOrNull(),
                 viaTailnet = summaries.any { it.viaTailnet },
+                fleet = summaries.firstNotNullOfOrNull { it.fleet },
             )
         }
     }

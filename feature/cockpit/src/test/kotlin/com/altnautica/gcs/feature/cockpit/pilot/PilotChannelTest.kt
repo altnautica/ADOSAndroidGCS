@@ -24,10 +24,17 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class PilotChannelTest {
     private fun kotlinx.coroutines.test.TestScope.channel(): PilotChannel {
-        val ch = PilotChannel(backgroundScope, MonotonicClock { testScheduler.currentTime }) { emptyFlow() }
+        val ch = PilotChannel(backgroundScope, MonotonicClock { testScheduler.currentTime }) { outgoing ->
+            flow { outgoing.collect { Regex(""""id":"([^"]+)"""").find(it)?.let { m -> ids += m.groupValues[1] } } }
+        }
+        ch.start()
+        runCurrent()
         ch.onText("""{"kind":"keepalive","ts_ms":1}""")
         return ch
     }
+
+    /** The ids of the actions that went out. */
+    private val ids = mutableListOf<String>()
 
     @Test
     fun `an action waits for the pilot's answer to its own id`() = runTest {
@@ -37,7 +44,7 @@ class PilotChannelTest {
         // Another surface's answer and an answer to another id are not this action's.
         ch.onText("""{"kind":"action_result","name":"takeoff","id":"99","ok":true}""")
         runCurrent()
-        ch.onText("""{"kind":"action_result","name":"takeoff","id":"1","ok":false,"err":"readiness red"}""")
+        ch.onText("""{"kind":"action_result","name":"takeoff","id":"${ids.single()}","ok":false,"err":"readiness red"}""")
         assertEquals(PilotActionResult.Refused("readiness red"), pending.await())
     }
 
@@ -46,8 +53,18 @@ class PilotChannelTest {
         val ch = channel()
         val pending = async { ch.action(PilotAction(PilotAction.LAND)) }
         runCurrent()
-        ch.onText("""{"kind":"action_result","name":"land","id":"1","ok":true}""")
+        ch.onText("""{"kind":"action_result","name":"land","id":"${ids.single()}","ok":true}""")
         assertEquals(PilotActionResult.Accepted, pending.await())
+    }
+
+    @Test
+    fun `no two actions share an id, not even on two channels`() = runTest {
+        repeat(2) {
+            val ch = channel()
+            repeat(2) { backgroundScope.async { ch.action(PilotAction(PilotAction.PAUSE)) } }
+            runCurrent()
+        }
+        assertEquals(4, ids.toSet().size)
     }
 
     @Test

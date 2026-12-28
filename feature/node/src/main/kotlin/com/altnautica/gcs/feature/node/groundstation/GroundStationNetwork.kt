@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -98,7 +99,8 @@ internal fun NetworkView(
 private fun AccessPointCard(ap: AccessPoint, busy: Boolean, vm: GroundStationViewModel) {
     var ssid by rememberSaveable(ap.ssid) { mutableStateOf(ap.ssid.orEmpty()) }
     var pass by rememberSaveable { mutableStateOf("") }
-    var channel by rememberSaveable(ap.channel) { mutableStateOf(ap.channel) }
+    // The channel picked for a radio, by its id, until it is applied or the station reports another.
+    var channels by rememberSaveable(ap.radios.map { it.id to it.channel }) { mutableStateOf(emptyMap<String, Int>()) }
     var confirmOff by rememberSaveable { mutableStateOf(false) }
     NodeCard(stringResource(R.string.gs_net_ap)) {
         SwitchSettingRow(
@@ -141,21 +143,15 @@ private fun AccessPointCard(ap: AccessPoint, busy: Boolean, vm: GroundStationVie
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth(),
         )
-        val options = apChannelOptions(ap.channel)
-        SelectSettingRow(
-            title = stringResource(R.string.agent_wfb_channel),
-            options = options,
-            selected = channel ?: options.first(),
-            optionLabel = { it.toString() },
-            onSelect = { channel = it },
-            summary = if (channel == null) stringResource(R.string.gs_radio_channel_unknown) else null,
-            enabled = !busy,
-        )
-        val dirty = ssid != ap.ssid.orEmpty() || pass.isNotEmpty() || (channel != null && channel != ap.channel)
+        ap.radios.forEach { radio ->
+            ApRadioRow(radio, channels[radio.id] ?: radio.channel, enabled = !busy) { channels = channels + (radio.id to it) }
+        }
+        val radios = apRadiosWith(ap.radios, channels)
+        val dirty = ssid != ap.ssid.orEmpty() || pass.isNotEmpty() || radios != null
         AdosButton(
             label = stringResource(R.string.gs_apply),
             onClick = {
-                vm.saveAccessPoint(null, ssid.takeIf { it != ap.ssid }, pass.ifEmpty { null }, channel.takeIf { it != ap.channel })
+                vm.saveAccessPoint(null, ssid.takeIf { it != ap.ssid }, pass.ifEmpty { null }, radios)
                 pass = ""
             },
             enabled = dirty && !busy && (pass.isEmpty() || pass.length >= MIN_PASSPHRASE),
@@ -165,11 +161,31 @@ private fun AccessPointCard(ap: AccessPoint, busy: Boolean, vm: GroundStationVie
 
 private const val MIN_PASSPHRASE = 8
 
-/** 2.4 GHz access-point channels; a current channel outside the list is offered as-is, never coerced. */
-private val AP_CHANNELS = (1..13).toList()
+/** One radio of the access point: whether it is on the air, its clients, and its channel to pick. */
+@Composable
+private fun ApRadioRow(radio: ApRadio, channel: Int, enabled: Boolean, onSelect: (Int) -> Unit) {
+    val resources = LocalResources.current
+    SelectSettingRow(
+        title = stringResource(R.string.gs_net_ap_radio, radio.iface ?: radio.id),
+        options = apChannelOptions(radio.channel),
+        selected = channel,
+        optionLabel = { resources.getString(R.string.gs_net_ap_radio_channel, it) },
+        onSelect = onSelect,
+        summary = when {
+            radio.error != null -> radio.error
+            !radio.up -> stringResource(R.string.gs_net_ap_radio_off)
+            radio.clients == null -> stringResource(R.string.gs_net_ap_radio_on)
+            else -> stringResource(R.string.gs_net_ap_radio_clients, radio.clients, radio.maxStations)
+        },
+        enabled = enabled,
+    )
+}
 
-internal fun apChannelOptions(current: Int?): List<Int> =
-    if (current == null || current in AP_CHANNELS) AP_CHANNELS else listOf(current) + AP_CHANNELS
+/** The channels an access point may use; one the station reports outside the list is offered as it is. */
+private val AP_CHANNELS = (1..13) + listOf(36, 40, 44, 48) + listOf(149, 153, 157, 161, 165)
+
+internal fun apChannelOptions(current: Int): List<Int> =
+    if (current in AP_CHANNELS) AP_CHANNELS else listOf(current) + AP_CHANNELS
 
 /** Turning the access point off drops every phone on it, maybe this one: ask first. */
 internal fun apSwitchNeedsConfirm(turnOn: Boolean): Boolean = !turnOn

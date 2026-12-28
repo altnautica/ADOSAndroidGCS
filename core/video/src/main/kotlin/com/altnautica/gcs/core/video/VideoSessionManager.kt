@@ -7,7 +7,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -104,7 +103,7 @@ class VideoSessionManager @Inject constructor(
     private val published = MutableStateFlow<Map<VideoSource, VideoSessionHandle>>(emptyMap())
 
     companion object {
-        /** Keeps a session warm across a quick hop away and back; not longer than the hero hold's release grace. */
+        /** Keeps a session warm across a quick hop away and back; not longer than the tier hold's release grace. */
         const val IDLE_STOP_MS = 30_000L
     }
 }

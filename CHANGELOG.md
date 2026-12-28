@@ -5,6 +5,15 @@ app's `versionName`.
 
 ## [Unreleased]
 
+- **A fleet behind one ground station.** The app lists every drone of a
+  paired ground station, over its hotspot or its radio, and plays each one's
+  video, telemetry and detection boxes through the station. Opening a drone
+  asks for full quality.
+
+- **Which drone gets the command.** Sticks and flight actions sent through a
+  ground station name their drone. The station's own controls can be put on a
+  drone from its page.
+
 - **Rover and boat sticks.** An ArduPilot rover or boat reads a centred
   throttle stick as stopped. It was sent the range aircraft use, which drove
   it half forward.

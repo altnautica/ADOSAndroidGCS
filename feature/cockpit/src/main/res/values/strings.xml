@@ -116,4 +116,9 @@
     <string name="swarm_stop_resumed">Swarm resumed. %1$d of %2$d drones handed back.</string>
     <string name="swarm_stop_resume_failed">The stop is still in force: %1$s</string>
     <string name="swarm_stop_no_path">no command path</string>
+
+    <!-- A drone flown through a ground station -->
+    <string name="cockpit_station_too_old">This ground station is too old for this app and could send commands to another drone. Update it to fly.</string>
+    <string name="cockpit_full_quality_unavailable">High-quality video is not available. Showing the smaller picture.</string>
+    <string name="cockpit_full_quality_unavailable_reason">High-quality video is not available: %1$s</string>
 </resources>

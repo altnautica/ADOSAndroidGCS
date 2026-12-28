@@ -70,7 +70,9 @@ fun GroundStationTab(nodeId: String, tab: NodeTab, onOpenNode: (DeviceId) -> Uni
             verticalArrangement = Arrangement.spacedBy(AdosSpacing.S3),
         ) {
             when (tab) {
-                NodeTab.CarriedDrones -> item { LoadView(state.carried, vm::retry) { CarriedView(it, busy, onOpenNode, vm::releaseSlot) } }
+                NodeTab.CarriedDrones -> item {
+                    LoadView(state.carried, vm::retry) { CarriedView(it, state.selectNeedsConfirm, state.removeNeedsForce, busy, onOpenNode, vm) }
+                }
                 NodeTab.Radio -> {
                     item { LoadView(state.radio, vm::retry) { RadioView(it, busy, vm::setTxPower, vm::takeBackUplink) } }
                     item { PhoneReceiversCard(nodeId) }

@@ -17,6 +17,7 @@
     <string name="home_vitals_heard_h">Last heard %1$d h ago</string>
     <string name="home_carries">Carries %1$s</string>
     <string name="home_thumbnail">Live video still from %1$s</string>
+    <string name="home_live_video">Live video from %1$s</string>
     <string name="home_saved_nodes_unreadable">The keys of your paired nodes could not be read from this phone\'s credential store just now, so some nodes may be missing. Nothing was deleted.</string>
     <string name="home_retry">Try again</string>
     <string name="home_ready">Ready to fly</string>

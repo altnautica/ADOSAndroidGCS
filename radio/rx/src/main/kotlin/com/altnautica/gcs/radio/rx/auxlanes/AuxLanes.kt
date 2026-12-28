@@ -14,20 +14,24 @@ import java.util.concurrent.ConcurrentHashMap
  * phone radio hears. [send] puts one aux-mux frame on the uplink and answers
  * false while the phone cannot transmit.
  *
- * Down: MAVLink and pilot `state` per drone, relay-proxy responses to
- * [relay], config-tunnel frames to [tunnel]. Up: MAVLink frames, pilot
- * requests addressed to a drone's flight controller, relay requests, link
- * feedback and config-tunnel requests.
+ * Down: MAVLink, pilot `state` and status per drone, relay-proxy responses to
+ * [relay], config-tunnel frames to [tunnel]. Up: MAVLink frames and pilot
+ * requests for one drone ([DroneAddress]), relay requests, link feedback and
+ * config-tunnel requests. [slotOf] is the fleet slot a drone holds now, null
+ * while it is not known.
  */
-class AuxLanes(private val send: (ByteArray) -> Boolean) {
+class AuxLanes(private val slotOf: (deviceId: String) -> Int?, private val send: (ByteArray) -> Boolean) {
     val relay = RelayRequestClient(send)
     val tunnel = ConfigTunnelClient(send)
 
     private val mavlinkFlows = ConcurrentHashMap<String, MutableSharedFlow<ByteArray>>()
     private val pilotFlows = ConcurrentHashMap<String, MutableSharedFlow<ByteArray>>()
 
-    /** The flight-controller system id each drone's pilot last reported from. */
-    private val pilotSysIds = ConcurrentHashMap<String, Int>()
+    /** By device id, whether the drone takes addressed frames, from its last status. */
+    private val takesAddressed = ConcurrentHashMap<String, Boolean>()
+
+    /** [deviceId] said that it is too old for frames that name it. It would drop them, so none are sent. */
+    fun outdated(deviceId: String): Boolean = takesAddressed[deviceId] == false
 
     /** MAVLink bytes received from [deviceId] (whole aux payloads, frames back to back). */
     fun mavlink(deviceId: String): Flow<ByteArray> = flow(mavlinkFlows, deviceId, MAVLINK_BUFFER).asSharedFlow()
@@ -47,40 +51,46 @@ class AuxLanes(private val send: (ByteArray) -> Boolean) {
             AuxChannel.CONFIG_TUNNEL -> tunnel.onFrame(frame.payload)
             AuxChannel.PILOT -> {
                 if (frame.payload.size < 2) return false
-                val sysId = frame.payload[0].toInt() and 0xFF
-                if (sysId != 0) pilotSysIds[deviceId] = sysId
                 pilotFlows[deviceId]?.tryEmit(frame.payload.copyOfRange(1, frame.payload.size))
             }
+            AuxChannel.STATUS -> DroneStatus.parse(frame.payload)?.let { takesAddressed[it.deviceId] = it.takesAddressed }
             else -> Unit
         }
         return false
     }
 
     /**
-     * Sends MAVLink frames up, several per aux frame where they fit, never
-     * splitting one. False when any part could not go out.
+     * Sends MAVLink frames up to [deviceId], several per aux frame where they fit, never splitting
+     * one. The messages every drone is meant to take ([FLEET_WIDE_MESSAGES]) go to all of them; any
+     * other, whatever system id it names, to this drone alone. False when any part could not go out.
      */
-    fun sendMavlink(bytes: ByteArray): Boolean {
+    fun sendMavlink(deviceId: String, bytes: ByteArray): Boolean {
         val frames = AuxMuxDecoder.splitMavlinkFrames(bytes).ifEmpty { return false }
-        var batch = ByteArray(0)
-        var ok = true
-        for (f in frames) {
-            if (batch.size + f.size > AuxMuxDecoder.MAX_PAYLOAD && batch.isNotEmpty()) {
-                ok = sendFrame(AuxChannel.MAVLINK, batch) && ok
-                batch = ByteArray(0)
-            }
-            batch += f
+        val (everyone, own) = frames.partition { AuxMuxDecoder.mavlinkMessageId(it) in FLEET_WIDE_MESSAGES }
+        var ok = batches(everyone, AuxMuxDecoder.MAX_PAYLOAD).all { sendFrame(AuxChannel.MAVLINK, it) }
+        if (own.isNotEmpty()) {
+            for (batch in batches(own, AuxMuxDecoder.MAX_PAYLOAD - DroneAddress.LEN)) ok = sendTo(deviceId, AuxChannel.MAVLINK, batch) && ok
         }
-        if (batch.isNotEmpty()) ok = sendFrame(AuxChannel.MAVLINK, batch) && ok
         return ok
     }
 
-    /** One pilot request for [deviceId]'s flight controller (any, until its pilot reported). */
-    fun sendPilot(deviceId: String, body: ByteArray): Boolean {
-        val payload = ByteArray(body.size + 1)
-        payload[0] = (pilotSysIds[deviceId] ?: 0).toByte()
-        body.copyInto(payload, 1)
-        return sendFrame(AuxChannel.PILOT, payload)
+    /** [frames] joined into payloads of at most [room] bytes. */
+    private fun batches(frames: List<ByteArray>, room: Int): List<ByteArray> {
+        val out = ArrayList<ByteArray>()
+        for (f in frames) {
+            val last = out.lastOrNull()
+            if (last != null && last.size + f.size <= room) out[out.lastIndex] = last + f else out += f
+        }
+        return out
+    }
+
+    /** One pilot request for [deviceId], as one datagram; false while its slot is not known or it is [outdated]. */
+    fun sendPilot(deviceId: String, body: ByteArray): Boolean = sendTo(deviceId, AuxChannel.PILOT, body)
+
+    private fun sendTo(deviceId: String, channel: AuxChannel, body: ByteArray): Boolean {
+        if (outdated(deviceId)) return false
+        val slot = slotOf(deviceId) ?: return false
+        return sendFrame(AuxChannel.TO_DRONE, DroneAddress(slot, deviceId).wrap(channel, body))
     }
 
     /** One link-feedback record. */
@@ -93,6 +103,8 @@ class AuxLanes(private val send: (ByteArray) -> Boolean) {
         map.getOrPut(id) { MutableSharedFlow(extraBufferCapacity = buffer, onBufferOverflow = BufferOverflow.DROP_OLDEST) }
 
     private companion object {
+        /** HEARTBEAT, SYSTEM_TIME, TIMESYNC and GPS_RTCM_DATA: none of them moves an aircraft. */
+        val FLEET_WIDE_MESSAGES = setOf(0, 2, 111, 233)
         const val MAVLINK_BUFFER = 256
         const val PILOT_BUFFER = 16
     }

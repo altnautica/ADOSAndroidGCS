@@ -1,5 +1,6 @@
 package com.altnautica.gcs.feature.node.groundstation
 
+import com.altnautica.gcs.core.agent.groundstation.ApRadioSettings
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -24,11 +25,32 @@ class GroundStationWritesTest {
         assertNull(shareUplinkBody(true, force = false)["force"])
     }
 
+    private fun radio(id: String, channel: Int, width: Int = 80, standard: String = "ac") =
+        ApRadio(id, match = "1-1.$channel", iface = "wlan1", channel = channel, widthMhz = width, standard = standard, maxStations = 15, up = true, error = null, clients = 3)
+
     @Test
-    fun accessPointChannelsReachThirteenAndKeepAnUnknownChannel() {
-        assertEquals((1..13).toList(), apChannelOptions(13))
-        assertEquals((1..13).toList(), apChannelOptions(null))
-        assertEquals(listOf(14) + (1..13).toList(), apChannelOptions(14))
+    fun accessPointChannelsCoverBothBandsAndKeepAnUnknownChannel() {
+        val offered = apChannelOptions(36)
+        assertEquals((1..13).toList() + listOf(36, 40, 44, 48, 149, 153, 157, 161, 165), offered)
+        assertEquals(listOf(52) + offered, apChannelOptions(52))
+    }
+
+    @Test
+    fun aChangedChannelSendsEveryRadioWithItsOtherSettings() {
+        val radios = listOf(radio("a", 36), radio("b", 149))
+        assertNull("nothing picked", apRadiosWith(radios, emptyMap()))
+        assertNull("the same channel picked again", apRadiosWith(radios, mapOf("a" to 36)))
+        assertEquals(
+            listOf(ApRadioSettings("a", "1-1.36", 44, 80, "ac", 15), ApRadioSettings("b", "1-1.149", 149, 80, "ac", 15)),
+            apRadiosWith(radios, mapOf("a" to 44)),
+        )
+    }
+
+    @Test
+    fun aRadioThatChangesBandStartsWithThatBandsSettings() {
+        val sent = apRadiosWith(listOf(radio("a", 6, width = 20, standard = "n")), mapOf("a" to 149))!!.single()
+        assertEquals(80, sent.widthMhz)
+        assertEquals("ac", sent.standard)
     }
 
     @Test

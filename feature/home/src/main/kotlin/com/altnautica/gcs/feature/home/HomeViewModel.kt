@@ -18,6 +18,9 @@ import com.altnautica.gcs.core.model.Liveness
 import com.altnautica.gcs.core.model.NodeProfile
 import com.altnautica.gcs.core.model.NodeSummary
 import com.altnautica.gcs.core.model.Reach
+import com.altnautica.gcs.core.model.VideoSource
+import com.altnautica.gcs.core.model.hasOwnPairing
+import com.altnautica.gcs.core.video.FleetPreviews
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,8 +43,10 @@ data class FleetCard(
     val canFly: Boolean,
     /** A live drone whose agent can serve a video still. */
     val showThumbnail: Boolean,
-    /** The node has an agent link (LAN or through its ground station), so it can be unpaired. */
-    val hasAgentLink: Boolean,
+    /** A live drone of a ground station's fleet that sends video: the station serves its small stream. */
+    val showLiveVideo: Boolean,
+    /** This phone was paired with the node, so it can be unpaired. */
+    val canUnpair: Boolean,
     /**
      * The node's vitals can only come from its direct flight-controller link, and that link is
      * closed: nothing is connecting, so Home shows no vitals and no "Connecting…".
@@ -82,6 +87,7 @@ class HomeViewModel @Inject constructor(
     private val selectedStore: SelectedVehicleStore,
     private val demoSettings: DemoSettings,
     vehicleRepository: VehicleRepository,
+    private val previews: FleetPreviews,
 ) : ViewModel() {
 
     private val nodes = nodeRepository.nodes
@@ -167,6 +173,9 @@ class HomeViewModel @Inject constructor(
     /** Video stills for one vehicle; collected only while it is on screen. */
     fun thumbnails(id: DeviceId): Flow<ByteArray?> = vitalsRepository.thumbnails(id)
 
+    /** The live video Home shows of a fleet drone, or null while there is none. */
+    suspend fun preview(node: NodeSummary): VideoSource? = previews.source(node)
+
     companion object {
         private const val STOP_GRACE_MS = 5_000L
 
@@ -193,12 +202,16 @@ class HomeViewModel @Inject constructor(
          */
         fun card(node: NodeSummary, vitals: NodeVitals, linkOpen: Boolean, keptHeardAtMs: Long? = null): FleetCard {
             val agentReach = node.reaches.any { it == Reach.Lan || it is Reach.ViaGround }
+            val liveDrone = node.profile == NodeProfile.Drone && node.liveness == Liveness.Live
+            val fleet = node.fleet
             return FleetCard(
                 node = node,
-                vitals = vitals,
+                // Without a word from the drone itself, what its station hears now.
+                vitals = if (vitals.armed == null && liveDrone) vitals.copy(armed = fleet?.armed) else vitals,
                 canFly = node.canFly(),
-                showThumbnail = node.profile == NodeProfile.Drone && node.liveness == Liveness.Live && agentReach,
-                hasAgentLink = agentReach,
+                showThumbnail = liveDrone && fleet == null && agentReach,
+                showLiveVideo = liveDrone && fleet?.gridPath != null,
+                canUnpair = node.hasOwnPairing,
                 directLinkClosed = vitalsNeedOpenLink(node) && !linkOpen,
                 keptHeardAtMs = keptHeardAtMs,
                 needsPairing = NOT_PAIRED in node.reaches && node.reaches.all { it is Reach.Blocked },

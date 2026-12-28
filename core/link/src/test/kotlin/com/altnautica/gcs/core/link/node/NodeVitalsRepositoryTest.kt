@@ -10,10 +10,13 @@ import com.altnautica.gcs.core.agent.node.NodePoll
 import com.altnautica.gcs.core.link.vehicle.VehicleRepository
 import com.altnautica.gcs.core.model.DeviceId
 import com.altnautica.gcs.core.model.FcVariant
+import com.altnautica.gcs.core.model.FleetBearer
+import com.altnautica.gcs.core.model.FleetMembership
 import com.altnautica.gcs.core.model.Liveness
 import com.altnautica.gcs.core.model.NodeProfile
 import com.altnautica.gcs.core.model.NodeSummary
 import com.altnautica.gcs.core.model.Reach
+import com.altnautica.gcs.core.model.VideoTier
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -114,6 +117,17 @@ class NodeVitalsRepositoryTest {
         polls["gs01"] = poll(carried = PairedDrone(deviceId = "d2", fcMode = "RTL", batteryPct = 64.4f))
         assertEquals(NodeVitals(64, "RTL", null), vitals(node("d2", Reach.ViaGround(DeviceId("gs01")))))
         verify(exactly = 0) { vehicles.openVehicles }
+    }
+
+    @Test
+    fun `a fleet drone reads its open link, and without one what the station says of it`() {
+        val gs = DeviceId("gs01")
+        val fleet = FleetMembership(gs, 2, FleetBearer.Wifi, -58, VideoTier.Grid, "d02-grid", "d02-main", false, armed = null)
+        val member = node("d2", Reach.ViaGround(gs)).copy(fleet = fleet)
+        polls["gs01"] = poll(carried = PairedDrone(deviceId = "d2", fcMode = "RTL", batteryPct = 64f))
+        assertEquals(NodeVitals(64, "RTL", null), vitals(member))
+        polls["gs01"] = poll(carried = PairedDrone(deviceId = "other", fcMode = "RTL", batteryPct = 64f))
+        assertEquals("the station's summary of another drone", NodeVitals.UNKNOWN, vitals(member))
     }
 
     @Test

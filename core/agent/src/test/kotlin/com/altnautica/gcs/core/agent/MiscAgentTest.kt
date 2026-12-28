@@ -7,6 +7,7 @@ import com.altnautica.gcs.core.agent.model.SnapshotBattery
 import com.altnautica.gcs.core.agent.model.SnapshotGps
 import com.altnautica.gcs.core.agent.model.TelemetrySnapshot
 import com.altnautica.gcs.core.agent.telemetry.SnapshotMapping
+import com.altnautica.gcs.core.model.DeviceId
 import com.altnautica.gcs.core.model.FlightMode
 import com.altnautica.gcs.core.model.GpsFix
 import com.altnautica.gcs.core.model.VehicleCommand
@@ -32,6 +33,8 @@ class MiscAgentTest {
         val e = AgentEndpoint.forHost("192.168.1.50:8080", "k")!!
         assertEquals("ws://192.168.1.50:8765/", AgentMavlinkTransport.wsUrl(e))
         assertEquals("ws://[fe80::1]:8765/", AgentMavlinkTransport.wsUrl(AgentEndpoint.forHost("fe80::1", null)!!))
+        assertEquals("ws://192.168.1.50:8765/?device=drone-0001", AgentMavlinkTransport.wsUrl(e, DeviceId("drone-0001")))
+        assertEquals("wss://station.example/api/mavlink/ws?device=drone-0001", AgentMavlinkTransport.wsUrl(AgentEndpoint.forHost("https://station.example", null)!!, DeviceId("drone-0001")))
         assertEquals(
             "wss://drone-1.example-tailnet.ts.net/api/mavlink/ws",
             AgentMavlinkTransport.wsUrl(AgentEndpoint.forHost("https://drone-1.example-tailnet.ts.net", "k")!!),

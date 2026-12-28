@@ -86,7 +86,7 @@ class MavlinkMissionService(
         }
 
     override suspend fun setCurrent(index: Int): CommandResult {
-        val target = link.target.value ?: return CommandResult.Denied(CommandService.REASON_NO_LINK)
+        val target = link.target.value ?: return CommandResult.Denied(MavlinkLink.REASON_NO_LINK)
         val seq = if (hasHomeSlot(target, MissionType.Mission)) index + 1 else index
         return commands.long(MavCmd.MAV_CMD_DO_SET_MISSION_CURRENT, seq.toFloat())
     }

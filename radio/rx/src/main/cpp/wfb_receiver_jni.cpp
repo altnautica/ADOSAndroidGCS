@@ -8,9 +8,8 @@
 // WfbReceiver.onPacket(port, payload) for every recovered datagram, on the
 // thread that called nativeFeed.
 //
-// It also opens the sealed phone invite a ground station issues: X25519
-// with the phone's secret, a two-step HMAC-SHA256 session key, then
-// ChaCha20-Poly1305 (IETF nonce, empty associated data).
+// It also opens the sealed phone invite a ground station issues, and seals
+// what only one drone may read (peer_seal.h).
 
 #include <jni.h>
 
@@ -26,6 +25,7 @@
 #include <string>
 #include <vector>
 
+#include "peer_seal.h"
 #include "rx.hpp"
 #include "wifibroadcast.hpp"
 
@@ -327,29 +327,10 @@ jbyteArray native_open_invite(JNIEnv *env, jclass, jbyteArray phone_secret, jbyt
         return nullptr;
     }
 
-    uint8_t shared[crypto_scalarmult_BYTES];
-    const int dh = crypto_scalarmult(shared, sk.data(), pk.data());
-    sodium_memzero(sk.data(), sk.size());
-    if (dh != 0) return nullptr;
-
-    // prk = HMAC-SHA256(key = 0x00 * 32, msg = shared)
-    uint8_t zero_salt[crypto_auth_hmacsha256_KEYBYTES] = {0};
-    uint8_t prk[crypto_auth_hmacsha256_BYTES];
-    crypto_auth_hmacsha256_state st;
-    crypto_auth_hmacsha256_init(&st, zero_salt, sizeof(zero_salt));
-    crypto_auth_hmacsha256_update(&st, shared, sizeof(shared));
-    crypto_auth_hmacsha256_final(&st, prk);
-    sodium_memzero(shared, sizeof(shared));
-
-    // key = HMAC-SHA256(key = prk, msg = context || 0x01)
-    const uint8_t counter = 0x01;
     uint8_t key[crypto_aead_chacha20poly1305_ietf_KEYBYTES];
-    crypto_auth_hmacsha256_init(&st, prk, sizeof(prk));
-    crypto_auth_hmacsha256_update(&st, ctx.data(), ctx.size());
-    crypto_auth_hmacsha256_update(&st, &counter, 1);
-    crypto_auth_hmacsha256_final(&st, key);
-    sodium_memzero(prk, sizeof(prk));
-    sodium_memzero(&st, sizeof(st));
+    const bool agreed = peer_session_key(sk.data(), pk.data(), ctx, key);
+    sodium_memzero(sk.data(), sk.size());
+    if (!agreed) return nullptr;
 
     std::vector<uint8_t> plain(ct.size() - crypto_aead_chacha20poly1305_ietf_ABYTES);
     unsigned long long plain_len = 0;
@@ -362,6 +343,22 @@ jbyteArray native_open_invite(JNIEnv *env, jclass, jbyteArray phone_secret, jbyt
     return out;
 }
 
+// Ephemeral public key (32), nonce (12), ciphertext: `plaintext` under a key made for this one message.
+jbyteArray native_seal_to_peer(JNIEnv *env, jclass, jbyteArray peer_public, jbyteArray context, jbyteArray plaintext) {
+    const std::vector<uint8_t> pk = bytes_of(env, peer_public);
+    if (pk.size() != crypto_scalarmult_BYTES) return nullptr;
+    const std::vector<uint8_t> ctx = bytes_of(env, context);
+    std::vector<uint8_t> plain = bytes_of(env, plaintext);
+    uint8_t eph[crypto_scalarmult_SCALARBYTES];
+    uint8_t nonce[crypto_aead_chacha20poly1305_ietf_NPUBBYTES];
+    randombytes_buf(eph, sizeof(eph));
+    randombytes_buf(nonce, sizeof(nonce));
+    const std::vector<uint8_t> sealed = peer_seal(eph, nonce, pk.data(), ctx, plain);
+    sodium_memzero(eph, sizeof(eph));
+    sodium_memzero(plain.data(), plain.size());
+    return sealed.empty() ? nullptr : to_java(env, sealed.data(), sealed.size());
+}
+
 const JNINativeMethod kInstanceMethods[] = {
     {const_cast<char *>("nativeCreate"), const_cast<char *>("([BI[I)J"), reinterpret_cast<void *>(native_create)},
     {const_cast<char *>("nativeFeed"), const_cast<char *>("(JLjava/nio/ByteBuffer;I)V"), reinterpret_cast<void *>(native_feed)},
@@ -370,6 +367,7 @@ const JNINativeMethod kInstanceMethods[] = {
     {const_cast<char *>("nativeGenerateKeyPair"), const_cast<char *>("()[B"), reinterpret_cast<void *>(native_generate_key_pair)},
     {const_cast<char *>("nativePublicKey"), const_cast<char *>("([B)[B"), reinterpret_cast<void *>(native_public_key)},
     {const_cast<char *>("nativeOpenInvite"), const_cast<char *>("([B[B[B[B[B)[B"), reinterpret_cast<void *>(native_open_invite)},
+    {const_cast<char *>("nativeSealToPeer"), const_cast<char *>("([B[B[B)[B"), reinterpret_cast<void *>(native_seal_to_peer)},
 };
 
 }  // namespace

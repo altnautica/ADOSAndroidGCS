@@ -67,6 +67,10 @@ object AuxMuxDecoder {
         }
     }
 
+    /** The message id of one whole MAVLink frame. */
+    fun mavlinkMessageId(frame: ByteArray): Int =
+        if (frame[0].u8() == 0xFD) frame[7].u8() or (frame[8].u8() shl 8) or (frame[9].u8() shl 16) else frame[5].u8()
+
     /**
      * Splits back-to-back MAVLink frames. Stops at the first byte that does
      * not begin a complete frame, so a truncated tail is dropped instead of
@@ -99,8 +103,11 @@ enum class AuxChannel(val wire: Int) {
     APP_STREAM(8),
     APP_COMMAND(9),
 
-    /** The pilot's traffic: requests up (first byte the target system id, 0 = any), `state` down (first byte the sender's). */
+    /** The pilot's `state`, down only (first byte the sender's system id); requests go up in [TO_DRONE]. */
     PILOT(10),
+
+    /** Up only: MAVLink frames or a pilot request for one drone ([DroneAddress]). */
+    TO_DRONE(12),
     ;
 
     companion object {

@@ -10,11 +10,15 @@ import com.altnautica.gcs.core.link.node.NodeVitalsRepository
 import com.altnautica.gcs.core.model.BlockReason
 import com.altnautica.gcs.core.model.DeviceId
 import com.altnautica.gcs.core.model.FcVariant
+import com.altnautica.gcs.core.model.FleetBearer
+import com.altnautica.gcs.core.model.FleetMembership
 import com.altnautica.gcs.core.model.Liveness
 import com.altnautica.gcs.core.model.NodeProfile
 import com.altnautica.gcs.core.model.NodeSource
 import com.altnautica.gcs.core.model.NodeSummary
 import com.altnautica.gcs.core.model.Reach
+import com.altnautica.gcs.core.model.VideoTier
+import com.altnautica.gcs.core.video.FleetPreviews
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -84,7 +88,7 @@ class HomeViewModelTest {
     ): HomeViewModel {
         val repo = NodeRepository(setOf(Source(MutableStateFlow(nodes))), this)
         val vehicles = mockk<VehicleRepository> { every { this@mockk.openVehicles } returns this@HomeViewModelTest.openVehicles }
-        return HomeViewModel(repo, vitals, lan, store, demo, vehicles).also { vm ->
+        return HomeViewModel(repo, vitals, lan, store, demo, vehicles, mockk<FleetPreviews>()).also { vm ->
             vm.clock = { now }
             launch { vm.uiState.collect {} }
         }
@@ -187,6 +191,28 @@ class HomeViewModelTest {
         assertEquals(listOf(VehicleMenuAction.Details, VehicleMenuAction.PlanFor), vehicleMenuActions(usb))
     }
 
+    @Test
+    fun aFleetDroneShowsItsStationsVideoAndIsNeverUnpaired() {
+        val fleet = FleetMembership(DeviceId("gs"), 1, FleetBearer.Wifi, -58, VideoTier.Grid, "d01-grid", "d01-main", false, armed = true)
+        val member = node("d", NodeProfile.Drone, listOf(Reach.ViaGround(DeviceId("gs")))).copy(fleet = fleet)
+        val card = HomeViewModel.card(member, NodeVitals.UNKNOWN, linkOpen = false)
+        assertTrue(card.canFly)
+        assertTrue(card.showLiveVideo)
+        assertFalse("the station serves no still of it", card.showThumbnail)
+        assertEquals("armed as its station hears it", true, card.vitals.armed)
+        assertEquals(listOf(VehicleMenuAction.Details, VehicleMenuAction.PlanFor), vehicleMenuActions(card))
+
+        assertEquals("its own link knows better", false, HomeViewModel.card(member, NodeVitals(80, "LOITER", false), linkOpen = true).vitals.armed)
+        val silent = member.copy(fleet = fleet.copy(gridPath = null))
+        assertFalse(HomeViewModel.card(silent, NodeVitals.UNKNOWN, linkOpen = false).showLiveVideo)
+        val gone = HomeViewModel.card(member.copy(liveness = Liveness.Offline), NodeVitals.UNKNOWN, linkOpen = false)
+        assertFalse(gone.showLiveVideo)
+        assertNull("an old arm state is not shown", gone.vitals.armed)
+
+        val paired = member.copy(reaches = listOf(Reach.Lan) + member.reaches)
+        assertTrue("paired here as well", HomeViewModel.card(paired, NodeVitals.UNKNOWN, linkOpen = false).canUnpair)
+    }
+
     private suspend fun HomeViewModel.loaded(): HomeUiState = uiState.first { !it.loading }
 
     @Test
@@ -214,14 +240,14 @@ class HomeViewModelTest {
         assertEquals(NodeVitals(76, "LOITER", true), cards.getValue("drone").vitals)
         assertTrue(cards.getValue("drone").canFly)
         assertTrue(cards.getValue("drone").showThumbnail)
-        assertTrue(cards.getValue("drone").hasAgentLink)
+        assertTrue(cards.getValue("drone").canUnpair)
         assertFalse(cards.getValue("gs-empty").canFly)
         assertTrue(cards.getValue("gs-carrying").canFly)
         assertFalse(cards.getValue("ws").canFly)
         assertFalse(cards.getValue("locked").canFly)
         assertTrue(cards.getValue("usb").canFly)
         assertFalse(cards.getValue("usb").showThumbnail)
-        assertFalse(cards.getValue("usb").hasAgentLink)
+        assertFalse(cards.getValue("usb").canUnpair)
     }
 
     @Test

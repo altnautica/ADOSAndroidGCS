@@ -3,7 +3,9 @@ package com.altnautica.gcs.feature.node.groundstation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.altnautica.gcs.core.agent.AgentClient
+import com.altnautica.gcs.core.agent.groundstation.ApRadioSettings
 import com.altnautica.gcs.core.agent.groundstation.ApUpdate
+import com.altnautica.gcs.core.agent.groundstation.FleetApi
 import com.altnautica.gcs.core.agent.http.AgentError
 import com.altnautica.gcs.core.agent.http.AgentResult
 import com.altnautica.gcs.core.model.DeviceId
@@ -51,8 +53,23 @@ fun <T> Load<T>.afterFailure(problem: PageProblem): Load<T> = if (this is Load.R
 /** A Wi-Fi join that needs the access point stood down first (`409 E_WLAN0_BUSY_AP_ACTIVE`). */
 data class PendingJoin(val ssid: String, val passphrase: String?)
 
+/** Why the station does not remove a drone without being told to. */
+enum class RemovalObstacle {
+    /** The drone cannot be asked to drop the fleet's radio key (`409 E_DRONE_NOT_HEARD`). */
+    NotHeard,
+
+    /** The station's armed interlock: some drone of the station is armed, not always this one (`409 E_ARMED`). */
+    StationArmed,
+}
+
+/** A removal that waits for the operator's yes. */
+data class PendingRemoval(val deviceId: String, val why: RemovalObstacle)
+
 data class GroundStationUiState(
     val carried: Load<CarriedDrones> = Load.Loading,
+    /** The drone waiting for a yes, because the station's controller is flying another (`409 E_STICKS_IN_USE`). */
+    val selectNeedsConfirm: String? = null,
+    val removeNeedsForce: PendingRemoval? = null,
     val radio: Load<RadioLink> = Load.Loading,
     val network: Load<StationNetwork> = Load.Loading,
     val scan: Load<List<ScannedNetwork>>? = null,
@@ -158,11 +175,53 @@ class GroundStationViewModel @AssistedInject constructor(
         if (pair is AgentResult.Err) return fail(NodeTab.CarriedDrones, PageProblem.from(pair.error))
         val relayed = client.requestJson("GET", "api/v1/ground-station/relayed/status").getOrNull() as? JsonObject
         val status = client.requestJson("GET", "api/v1/ground-station/status").getOrNull() as? JsonObject
-        _state.update { it.copy(carried = Load.Ready(CarriedDrones.parse(pair.getOrNull() as? JsonObject, relayed, status))) }
+        val fleet = client.groundStation.fleet.members().getOrNull()
+        _state.update { it.copy(carried = Load.Ready(CarriedDrones.parse(pair.getOrNull() as? JsonObject, relayed, status, fleet))) }
     }
 
-    /** Frees the drone's fleet slot on this ground station; the armed override rides the query (bodiless DELETE). */
-    fun releaseSlot(deviceId: String) = write(WriteLabel(WriteAction.ReleaseSlot, deviceId)) { c, force -> releaseSlotRequest(c, deviceId, force) }
+    /**
+     * Takes a drone out of the fleet. Where the station wants to be told twice the screen asks before
+     * [force] is sent; an armed drone it refuses either way. A drone that goes without confirming
+     * shows up among the reserved slots with the reason.
+     */
+    fun removeDrone(deviceId: String, force: Boolean = false) {
+        cancelRemove()
+        write(WriteLabel(WriteAction.RemoveDrone, deviceId)) { c, _ ->
+            val r = c.groundStation.fleet.remove(DeviceId(deviceId), force)
+            val error = r.errorOrNull()
+            val why = when {
+                force -> null
+                error is AgentError.Armed && error.canForce -> RemovalObstacle.StationArmed
+                error is AgentError.Server && error.errorCode == FleetApi.NOT_HEARD -> RemovalObstacle.NotHeard
+                else -> null
+            }
+            if (why != null) _state.update { it.copy(removeNeedsForce = PendingRemoval(deviceId, why)) }
+            // The question above says more than the general armed override would.
+            if (why == RemovalObstacle.StationArmed) AgentResult.Err(AgentError.Armed(canForce = false)) else r
+        }
+    }
+
+    fun cancelRemove() = _state.update { it.copy(removeNeedsForce = null) }
+
+    /** Frees the slot of a removed drone that never confirmed. */
+    fun releaseSlot(slot: Int) = write(WriteLabel(WriteAction.ReleaseSlot, slot.toString())) { c, _ -> c.groundStation.fleet.releaseReserved(slot) }
+
+    /**
+     * Puts the station's own cockpit, controller and front panel on a drone. When its controller is
+     * flying an armed drone the station refuses, and the screen asks before [confirmed] is sent.
+     */
+    fun selectDrone(deviceId: String, confirmed: Boolean = false) {
+        cancelSelect()
+        write(WriteLabel(WriteAction.SelectDrone, deviceId)) { c, _ ->
+            val r = c.groundStation.fleet.select(DeviceId(deviceId), confirmed)
+            if (((r as? AgentResult.Err)?.error as? AgentError.Server)?.errorCode == FleetApi.STICKS_IN_USE) {
+                _state.update { it.copy(selectNeedsConfirm = deviceId) }
+            }
+            r
+        }
+    }
+
+    fun cancelSelect() = _state.update { it.copy(selectNeedsConfirm = null) }
 
     // ---- radio ---------------------------------------------------------------
 
@@ -200,8 +259,8 @@ class GroundStationViewModel @AssistedInject constructor(
         }
     }
 
-    fun saveAccessPoint(enabled: Boolean?, ssid: String?, passphrase: String?, channel: Int?) = write(WriteLabel(WriteAction.AccessPoint)) { c, force ->
-        c.groundStation.putNetworkAp(apUpdate(enabled, ssid, passphrase, channel, force))
+    fun saveAccessPoint(enabled: Boolean?, ssid: String?, passphrase: String?, radios: List<ApRadioSettings>?) = write(WriteLabel(WriteAction.AccessPoint)) { c, force ->
+        c.groundStation.putNetworkAp(apUpdate(enabled, ssid, passphrase, radios, force))
     }
 
     fun scanNetworks() {
@@ -332,21 +391,33 @@ class GroundStationViewModel @AssistedInject constructor(
     }
 }
 
-/**
- * `DELETE /api/v1/ground-station/wfb/pair/{id}`. The agent's armed guard takes
- * the override for bodiless methods only as `?force=1`.
- */
-internal suspend fun releaseSlotRequest(client: AgentClient, deviceId: String, force: Boolean): AgentResult<*> =
-    client.requestJson(
-        "DELETE",
-        "api/v1/ground-station/wfb/pair/${java.net.URLEncoder.encode(deviceId, "UTF-8").replace("+", "%20")}",
-        query = if (force) mapOf("force" to "1") else emptyMap(),
-    )
-
 // Write bodies. Each carries the armed override (`force: true`) only on the confirmed retry.
 
-internal fun apUpdate(enabled: Boolean?, ssid: String?, passphrase: String?, channel: Int?, force: Boolean) =
-    ApUpdate(enabled, ssid?.takeIf { it.isNotBlank() }, passphrase?.takeIf { it.isNotEmpty() }, channel, force.takeIf { it })
+internal fun apUpdate(enabled: Boolean?, ssid: String?, passphrase: String?, radios: List<ApRadioSettings>?, force: Boolean) =
+    ApUpdate(enabled, ssid?.takeIf { it.isNotBlank() }, passphrase?.takeIf { it.isNotEmpty() }, radios, force.takeIf { it })
+
+/**
+ * The whole radio list with [channels] (radio id to channel) applied, or null when none differs:
+ * the station replaces the list as one. A radio that changes band takes the settings a new one
+ * starts with, because 2.4 GHz allows neither the width nor the standard of 5 GHz.
+ */
+internal fun apRadiosWith(radios: List<ApRadio>, channels: Map<String, Int>): List<ApRadioSettings>? {
+    if (radios.none { r -> channels[r.id].let { it != null && it != r.channel } }) return null
+    return radios.map { r ->
+        val channel = channels[r.id] ?: r.channel
+        val sameBand = (channel <= LAST_2_4_GHZ_CHANNEL) == (r.channel <= LAST_2_4_GHZ_CHANNEL)
+        ApRadioSettings(
+            id = r.id,
+            match = r.match,
+            channel = channel,
+            widthMhz = if (sameBand) r.widthMhz else 80,
+            standard = if (sameBand) r.standard else "ac",
+            maxStations = r.maxStations,
+        )
+    }
+}
+
+private const val LAST_2_4_GHZ_CHANNEL = 14
 
 internal fun joinBody(ssid: String, passphrase: String?, force: Boolean): JsonObject = buildJsonObject {
     put("ssid", ssid)

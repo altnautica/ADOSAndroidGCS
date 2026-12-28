@@ -1,6 +1,7 @@
 package com.altnautica.gcs.core.agent.mavlink
 
 import android.util.Log
+import com.altnautica.gcs.core.agent.AgentClient
 import com.altnautica.gcs.core.agent.AgentClientFactory
 import com.altnautica.gcs.core.agent.AgentEndpoints
 import com.altnautica.gcs.core.agent.http.AgentResult
@@ -8,13 +9,16 @@ import com.altnautica.gcs.core.agent.http.AgentEndpoint
 import com.altnautica.gcs.core.agent.http.AgentHttp
 import com.altnautica.gcs.core.agent.net.LanNetworkWatcher
 import com.altnautica.gcs.core.agent.net.awaitWake
+import com.altnautica.gcs.core.agent.node.LocalNodeApis
 import com.altnautica.gcs.core.agent.ws.AgentSockets
+import com.altnautica.gcs.core.model.DeviceId
 import com.altnautica.gcs.core.model.MavlinkByteTransport
 import com.altnautica.gcs.core.model.NodeSummary
 import com.altnautica.gcs.core.model.Reach
 import com.altnautica.gcs.core.model.TransportProvider
 import com.altnautica.gcs.core.model.TransportState
 import com.altnautica.gcs.core.model.WriteResult
+import com.altnautica.gcs.core.model.inFleetOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +69,8 @@ class AgentMavlinkTransport(
      * `/api/mavlink/ws` route treats every caller as remote; null when none could be had.
      */
     private val ticket: suspend (AgentEndpoint) -> String? = { null },
+    /** The one drone wanted from a ground station's proxy; null takes whatever the proxy sends. */
+    private val drone: DeviceId? = null,
 ) : MavlinkByteTransport {
 
     private val scope = dispatcherScope
@@ -113,7 +119,7 @@ class AgentMavlinkTransport(
                 continue
             }
             val ended = CompletableDeferred<DialEnd>()
-            val request = Request.Builder().url(wsUrlOverride ?: wsUrl(endpoint)).apply {
+            val request = Request.Builder().url(wsUrlOverride ?: wsUrl(endpoint, drone)).apply {
                 endpoint.apiKey?.let { header(AgentHttp.KEY_HEADER, it) }
                 minted?.let { header("Sec-WebSocket-Protocol", "${AgentSockets.TICKET_PROTOCOL}, $it") }
             }.build()
@@ -195,14 +201,16 @@ class AgentMavlinkTransport(
         /**
          * The MAVLink WebSocket for the agent behind [endpoint]: `ws://<host>:8765/` on a plain
          * base, or `wss://<host>[:port]/api/mavlink/ws` on an HTTPS base (one origin, e.g. a
-         * tailnet publish).
+         * tailnet publish). With [drone] a ground station's proxy carries that drone alone, both
+         * ways, and refuses one that is not in its fleet.
          */
-        fun wsUrl(endpoint: AgentEndpoint): String {
+        fun wsUrl(endpoint: AgentEndpoint, drone: DeviceId? = null): String {
             val base = endpoint.baseUrl
+            val query = drone?.let { "?device=${AgentClient.segment(it.value)}" }.orEmpty()
             val literal = if (base.host.contains(':')) "[${base.host}]" else base.host
-            if (!base.isHttps) return "ws://$literal:${AgentEndpoint.MAVLINK_WS_PORT}/"
+            if (!base.isHttps) return "ws://$literal:${AgentEndpoint.MAVLINK_WS_PORT}/$query"
             val port = if (base.port == HTTPS_PORT) "" else ":${base.port}"
-            return "wss://$literal$port$MAVLINK_WS_PATH"
+            return "wss://$literal$port$MAVLINK_WS_PATH$query"
         }
 
         private const val HTTPS_PORT = 443
@@ -212,8 +220,8 @@ class AgentMavlinkTransport(
 
 /**
  * Opens [AgentMavlinkTransport]s for [Reach.Lan] (the node's own proxy) and
- * [Reach.ViaGround] (the ground station's proxy; its router relays the carried
- * drone's MAVLink).
+ * [Reach.ViaGround] (the proxy of a station that lists the drone, asked for this drone only: its
+ * router carries every drone it serves). A node served in-process ([locals]) has no agent to dial.
  */
 @Singleton
 class AgentMavlinkTransportProvider @Inject constructor(
@@ -221,9 +229,14 @@ class AgentMavlinkTransportProvider @Inject constructor(
     private val http: AgentHttp,
     private val watcher: LanNetworkWatcher,
     private val clients: AgentClientFactory,
+    private val locals: Set<@JvmSuppressWildcards LocalNodeApis>,
 ) : TransportProvider {
 
-    override fun supports(node: NodeSummary, reach: Reach): Boolean = reach is Reach.Lan || reach is Reach.ViaGround
+    override fun supports(node: NodeSummary, reach: Reach): Boolean = when (reach) {
+        Reach.Lan -> true
+        is Reach.ViaGround -> node.inFleetOf(reach.groundId) && locals.none { it.handles(reach.groundId) }
+        else -> false
+    }
 
     override suspend fun open(node: NodeSummary, reach: Reach): MavlinkByteTransport {
         val target = when (reach) {
@@ -239,6 +252,7 @@ class AgentMavlinkTransportProvider @Inject constructor(
             ticket = { endpoint ->
                 (clients.forEndpoint(endpoint).wsTicket(MAVLINK_TICKET_SCOPE) as? AgentResult.Ok)?.value?.ticket
             },
+            drone = node.id.takeIf { reach is Reach.ViaGround },
         )
     }
 

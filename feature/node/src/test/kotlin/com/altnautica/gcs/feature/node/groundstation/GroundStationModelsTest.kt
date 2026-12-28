@@ -1,5 +1,7 @@
 package com.altnautica.gcs.feature.node.groundstation
 
+import com.altnautica.gcs.core.agent.model.FleetMembersWire
+import com.altnautica.gcs.core.agent.model.ReservedSlotWire
 import com.altnautica.gcs.feature.node.logs.NodeLogsViewModel
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -15,7 +17,7 @@ class GroundStationModelsTest {
     @Test
     fun carriedDronesFromSlotsPeersAndStatus() {
         val c = CarriedDrones.parse(
-            pair = obj("""{"slots":[{"slot":2,"device_id":"b","paired_at_ms":5,"system_id_conflict":true,"video_hero":false,"relay_credential":"held"},{"slot":1,"device_id":"a","video_hero":true}]}"""),
+            pair = obj("""{"slots":[{"slot":2,"device_id":"b","paired_at_ms":5,"system_id_conflict":true,"relay_credential":"held"},{"slot":1,"device_id":"a"}]}"""),
             relayed = obj("""{"peers":[{"device_id":"a","name":"Alpha","status_fresh":true,"status_age_s":1.5}]}"""),
             status = obj("""{"paired_drone":{"device_id":"a"}}"""),
         )
@@ -23,6 +25,22 @@ class GroundStationModelsTest {
         assertTrue(c.slots[1].systemIdConflict)
         assertEquals("Alpha", c.peers!!.single().name)
         assertEquals("a", c.primaryDroneId)
+    }
+
+    @Test
+    fun carriedDronesTellWhatTheFleetTableSaysOfThem() {
+        val table = Json { ignoreUnknownKeys = true }.decodeFromString(
+            FleetMembersWire.serializer(),
+            """{"v":1,"selected":"a","members":[{"device_id":"a","slot":1,"link_note":"No second link."},{"device_id":"b","slot":2,"link_note":null}],
+              "reserved":[{"device_id":"c","name":"Charlie","reason":"It did not answer.","removed_at_ms":5,"slot":3}]}""",
+        )
+        val c = CarriedDrones.parse(null, null, null, table)
+        assertEquals("a", c.selectedId)
+        assertEquals(mapOf("a" to "No second link."), c.linkNotes)
+        assertEquals(listOf(ReservedSlotWire("c", 3, "Charlie", "It did not answer.")), c.reserved)
+
+        val slots = obj("""{"slots":[{"slot":1,"device_id":"a","system_id_conflict":true},{"slot":4,"device_id":"d","system_id_conflict":true}]}""")
+        assertEquals("the fleet table decides for the drones it lists", listOf(false, true), CarriedDrones.parse(slots, null, null, table).slots.map { it.systemIdConflict })
     }
 
     @Test
@@ -125,6 +143,26 @@ class GroundStationModelsTest {
     }
 
     @Test
+    fun networkReadsEveryAccessPointRadio() {
+        val ap = StationNetwork.parse(
+            obj(
+                """{"ap":{"enabled":true,"running":true,"ssid":"ADOS-GS-1","connected_clients":["aa"],"radios":[
+                  {"id":"a","match":"","iface":"wlan1","bssid":"02:00:00:00:00:01","channel":36,"width_mhz":80,"standard":"ac","max_stations":15,
+                   "up":true,"error":null,"clients":["aa"]},
+                  {"id":"b","match":"1-1.2","iface":null,"bssid":null,"channel":149,"width_mhz":80,"standard":"ac","max_stations":15,
+                   "up":false,"error":"No adapter is plugged in","clients":null}]}}""",
+            ),
+        ).ap!!
+        val (a, b) = ap.radios
+        assertEquals(36, a.channel)
+        assertEquals(1, a.clients)
+        assertTrue(a.up)
+        assertEquals("1-1.2", b.match)
+        assertEquals("No adapter is plugged in", b.error)
+        assertNull("not asked is not zero", b.clients)
+    }
+
+    @Test
     fun meshReadsAgentRoleShape() {
         val m = MeshState.parse(
             obj("""{"role":"receiver","configured":"receiver","supported":["direct","relay","receiver"]}"""),
@@ -139,9 +177,9 @@ class GroundStationModelsTest {
 
     @Test
     fun aConfigErrorIsCarriedInPlaceOfConfigValues() {
-        val n = StationNetwork.parse(obj("""{"ap":{"running":true,"ssid":null,"channel":null},"configError":"config unparseable"}"""))
+        val n = StationNetwork.parse(obj("""{"ap":{"running":true,"ssid":null,"radios":[]},"configError":"config unparseable"}"""))
         assertEquals("config unparseable", n.configError)
-        assertNull(n.ap!!.channel)
+        assertNull(n.ap!!.ssid)
         val m = MeshState.parse(obj("""{"role":"direct","configError":"config unparseable","supported":["direct"]}"""), null)
         assertEquals("config unparseable", m.configError)
         assertNull(m.configuredRole)

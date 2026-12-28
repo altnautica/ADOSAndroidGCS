@@ -21,7 +21,7 @@ internal class SimState(
     val options: DemoOptions,
     private val emit: (ByteArray) -> Unit,
 ) {
-    private val writer = MavlinkFrameWriter(sysId = ArduCopterSimulator.SYS_ID, compId = ArduCopterSimulator.COMP_ID)
+    private val writer = MavlinkFrameWriter(sysId = options.systemId, compId = ArduCopterSimulator.COMP_ID)
 
     var bootMs = 0L
     var armed = false

@@ -26,7 +26,9 @@ class VideoSourceSelector @Inject constructor(
      * Sources worth trying for [node], best first. [agentBaseUrl] answers the
      * `http://host:8080/` of an agent, or null when it is not known; for a
      * drone reached via a ground station the ground station's own `/whep` is
-     * used, keyed by the ground station's id.
+     * used, keyed by the ground station's id. A drone of the station's fleet
+     * has two streams there, full quality first; [streamId] picks a camera of
+     * any other drone.
      */
     fun candidates(
         node: NodeSummary,
@@ -41,9 +43,20 @@ class VideoSourceSelector @Inject constructor(
             agentBaseUrl(node.id)?.let { out += VideoSource.AgentWhep(node.id, it, streamId) }
         }
         reaches.filterIsInstance<Reach.ViaGround>().forEach { via ->
-            agentBaseUrl(via.groundId)?.let { out += VideoSource.AgentWhep(via.groundId, it, streamId) }
+            val url = agentBaseUrl(via.groundId) ?: return@forEach
+            // The station's own default stream may show another drone, so a fleet drone never plays it.
+            out += if (node.fleet != null) fleetSources(node, via.groundId, url).orEmpty() else listOf(VideoSource.AgentWhep(via.groundId, url, streamId))
         }
         return out.distinct()
+    }
+
+    /**
+     * The small stream a list shows of a fleet drone, which its ground station always has at
+     * hand; null for a drone that is in no fleet, or sends no video now.
+     */
+    fun listSource(node: NodeSummary, agentBaseUrl: (DeviceId) -> String?): VideoSource? {
+        val grid = node.fleet?.gridPath ?: return null
+        return candidates(node, null, agentBaseUrl).firstOrNull { it is VideoSource.AgentWhep && it.member == node.id && it.streamId == grid }
     }
 
     /**
@@ -62,4 +75,13 @@ class VideoSourceSelector @Inject constructor(
             else -> R.string.video_no_source_all_failed
         }
     }
+}
+
+/**
+ * The streams the ground station [ground] at [baseUrl] serves of [node], full quality first,
+ * then the small one it always has at hand; null when [node] is not in its fleet.
+ */
+fun fleetSources(node: NodeSummary, ground: DeviceId, baseUrl: String): List<VideoSource>? {
+    val fleet = node.fleet?.takeIf { it.groundId == ground } ?: return null
+    return listOfNotNull(fleet.mainPath, fleet.gridPath).map { VideoSource.AgentWhep(ground, baseUrl, it, node.id) }
 }

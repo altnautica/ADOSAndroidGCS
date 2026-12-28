@@ -71,6 +71,7 @@ internal class RadioRun(
     private val slotOfLink = plan.slots.associateBy { LinkParams.linkId(bundle.fleetId, it) }
     private val deviceBySlot = ConcurrentHashMap(plan.knownDevices)
     private val lastPacket = ConcurrentHashMap<String, Long>()
+    private val heardOn = ConcurrentHashMap<String, Int>()
     private val keyProven = AtomicBoolean(plan.keyProven)
     @Volatile private var channel = bundle.channel
     @Volatile private var lastRetuneMs = SystemClock.elapsedRealtime()
@@ -135,6 +136,9 @@ internal class RadioRun(
 
     fun sendAux(frame: ByteArray): Boolean = uplinkRun?.sendAux(frame) ?: false
 
+    /** The slot [deviceId] was last heard on this run, or the one the run started with. */
+    fun slotOf(deviceId: String): Int? = heardOn[deviceId] ?: plan.knownDevices.entries.firstOrNull { it.value == deviceId }?.key
+
     fun hears(deviceId: String): Boolean = lastPacket.containsKey(deviceId)
 
     private fun readLoop() {
@@ -166,6 +170,7 @@ internal class RadioRun(
         }
         val deviceId = deviceBySlot[slot] ?: return
         lastPacket[deviceId] = SystemClock.elapsedRealtime()
+        heardOn[deviceId] = slot
         when (port) {
             ports.video -> {
                 videoBytes.merge(deviceId, payload.size.toLong(), Long::plus)

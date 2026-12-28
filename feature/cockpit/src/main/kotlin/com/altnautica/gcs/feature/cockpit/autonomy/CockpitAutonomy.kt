@@ -84,7 +84,9 @@ internal class CockpitAutonomy(
         scope, node, settings,
         engine = object : VisionEngine {
             override suspend fun demand(node: DeviceId, body: kotlinx.serialization.json.JsonObject) {
-                engineApi(node)?.visionDemand(body)
+                val api = engineApi(node) ?: return
+                // Detection is the one demand that names no kind.
+                if (!api.detectionHeldByStream || "kind" in body) api.visionDemand(body)
             }
 
             override suspend fun status(node: DeviceId) = (engineApi(node)?.visionStatus() as? AgentResult.Ok)?.value
@@ -128,7 +130,7 @@ internal class CockpitAutonomy(
     /** The flight controller's arm state from a fresh heartbeat; null when unknown. */
     private fun fcArmed(): Boolean? = freshHeartbeatArmed(telemetry.value?.heartbeat?.value, clock.nowMs())
 
-    val feed: AutonomyFeed = AutonomyFeed(scope, clock, node, repository, perception, localApis, layers.store, layers.outbound, ::etaCamera, parseContext)
+    val feed: AutonomyFeed = AutonomyFeed(scope, clock, node, repository, perception, localApis, layers.store, layers.outbound, ::etaCamera, parseContext, layers.detecting)
 
     /**
      * Whether the cockpit is started (on screen). The chip's ETA lease, like every overlay

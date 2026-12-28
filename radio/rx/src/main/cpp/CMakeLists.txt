@@ -87,7 +87,7 @@ target_link_libraries(wfbrx_core PUBLIC sodium log)
 include(${CMAKE_CURRENT_SOURCE_DIR}/bindtun.cmake)
 
 # ------------------------------------------------------------------ JNI library
-add_library(ados_wfbrx SHARED wfb_receiver_jni.cpp wfb_transmitter_jni.cpp bind_keys.cpp bind_tunnel.cpp)
+add_library(ados_wfbrx SHARED wfb_receiver_jni.cpp peer_seal.cpp wfb_transmitter_jni.cpp bind_keys.cpp bind_tunnel.cpp)
 target_link_libraries(ados_wfbrx PRIVATE wfbrx_core bindtun_core sodium android log)
 target_link_options(ados_wfbrx PRIVATE
     -Wl,--gc-sections

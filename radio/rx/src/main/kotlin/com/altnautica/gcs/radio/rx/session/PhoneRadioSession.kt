@@ -145,11 +145,21 @@ class PhoneRadioSession @Inject constructor(
     val alternateRadioAvailable: Boolean get() = alternate.orElse(null)?.available == true
 
     /** The aux lane's writers and readers; writes go out only while [transmitting]. */
-    val lanes = AuxLanes { frame -> transmitting.value && sendAux(frame) }
+    val lanes = AuxLanes(::slotOf) { frame -> transmitting.value && sendAux(frame) }
+
+    /**
+     * The slot [deviceId] answers to. A drone takes a slot this phone issued as soon as it
+     * acknowledges it, before its radio moves there; until then it is the slot it is heard on.
+     */
+    private fun slotOf(deviceId: String): Int? {
+        val held = active ?: return null
+        val issued = if (held.ownsFleet) reconciler.get().slotsConfirmed.value[deviceId] else null
+        return issued ?: held.run.slotOf(deviceId)
+    }
 
     private val videoFlows = ConcurrentHashMap<String, MutableSharedFlow<ByteArray>>()
 
-    private var active: Held? = null
+    @Volatile private var active: Held? = null
     private var startJob: Job? = null
 
     /** MAVLink bytes received from [node] (whole aux payloads, frames back to back). */
@@ -274,7 +284,7 @@ class PhoneRadioSession @Inject constructor(
 
     private fun begin(plan: RunPlan, radio: IUsbRadio, frames: ParcelFileDescriptor, usb: UsbHold?, holdsUplink: Boolean) {
         val run = RadioRun(plan, radio, frames, scope, groundId.value, epochs, lanes, Host())
-        val held = Held(run, usb)
+        val held = Held(run, usb, plan.ownsFleet)
         active = held
         run.begin()
         if (holdsUplink) run.holdUplink()
@@ -379,7 +389,7 @@ class PhoneRadioSession @Inject constructor(
     )
 
     /** The running radio and what it holds of the USB side. */
-    private class Held(val run: RadioRun, val usb: UsbHold?) {
+    private class Held(val run: RadioRun, val usb: UsbHold?, val ownsFleet: Boolean) {
         var unplugWatch: Job? = null
         var reconcile: Job? = null
     }

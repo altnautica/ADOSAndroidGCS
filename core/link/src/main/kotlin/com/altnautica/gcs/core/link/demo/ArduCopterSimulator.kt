@@ -34,10 +34,12 @@ data class DemoOptions(
     val homeAltMslM: Float = 584f,
     /** Parameter indices left out of the first full-list stream, to exercise gap repair. */
     val droppedParamIndices: Set<Int> = emptySet(),
+    /** The MAVLink system id the vehicle speaks as. */
+    val systemId: Int = ArduCopterSimulator.SYS_ID,
 )
 
 /**
- * A simulated ArduCopter speaking MAVLink 2 as system 1, component 1.
+ * A simulated ArduCopter speaking MAVLink 2 as system [DemoOptions.systemId], component 1.
  *
  * It streams telemetry at ArduPilot-like rates, answers commands with
  * `COMMAND_ACK`, and implements the vehicle side of the mission, parameter,
@@ -113,7 +115,7 @@ class ArduCopterSimulator(
         }
     }
 
-    private fun targeted(sys: Int) = sys == SYS_ID || sys == 0
+    private fun targeted(sys: Int) = sys == sim.options.systemId || sys == 0
 
     private fun onCommand(
         frame: MavlinkFrame,
@@ -251,6 +253,7 @@ class ArduCopterSimulator(
         }
 
     companion object {
+        /** The system id a simulated vehicle takes unless told otherwise. */
         const val SYS_ID = 1
         const val COMP_ID = 1
         const val TICK_MS = 100L
