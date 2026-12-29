@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
@@ -29,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.altnautica.gcs.core.designsystem.component.AdosButton
@@ -46,6 +48,8 @@ import com.altnautica.gcs.core.link.calibration.CompassStatus
 import com.altnautica.gcs.core.model.DeviceId
 import com.altnautica.gcs.feature.configure.R
 import com.altnautica.gcs.feature.configure.common.commandResultText
+import com.altnautica.gcs.feature.configure.setup.SetupCatalog
+import com.altnautica.gcs.feature.configure.wizard.SetupImage
 import com.altnautica.gcs.feature.configure.wizard.SetupProblemText
 import com.altnautica.gcs.core.link.text.linkReasonOrMessage
 import androidx.compose.ui.platform.LocalContext
@@ -92,6 +96,19 @@ fun poseLabel(pose: AccelPose): String = stringResource(
         AccelPose.Back -> R.string.cfg_pose_back
     },
 )
+
+/** The setup picture of a fixed wing or VTOL held in this pose. */
+internal fun AccelPose.planeImage(): String = when (this) {
+    AccelPose.Level -> "accel_plane_level"
+    AccelPose.LeftSide -> "accel_plane_left"
+    AccelPose.RightSide -> "accel_plane_right"
+    AccelPose.NoseDown -> "accel_plane_nose_down"
+    AccelPose.NoseUp -> "accel_plane_nose_up"
+    AccelPose.Back -> "accel_plane_back"
+}
+
+/** Draws the 320 x 200 plane pictures as tall as [AccelPoseIllustration]. */
+private val POSE_IMAGE_WIDTH = 256.dp
 
 @Composable
 private fun kindLabel(kind: CalibrationKind): String = stringResource(
@@ -201,7 +218,11 @@ fun CalibrationScreen(
                     Text(stringResource(R.string.cfg_pose_step, step.index, step.total), style = MaterialTheme.typography.labelLarge, color = colors.fgSecondary)
                     val label = poseLabel(step.pose)
                     Text(label, style = MaterialTheme.typography.titleLarge, color = colors.fgPrimary)
-                    AccelPoseIllustration(step.pose, label)
+                    if (state.mavType in SetupCatalog.PLANE_TYPES) {
+                        SetupImage(step.pose.planeImage(), label, colors.fgPrimary, Modifier.widthIn(max = POSE_IMAGE_WIDTH))
+                    } else {
+                        AccelPoseIllustration(step.pose, label)
+                    }
                 }
                 cal.message?.let { Text(it, color = colors.fgSecondary, style = MaterialTheme.typography.bodySmall) }
                 Row(horizontalArrangement = Arrangement.spacedBy(AdosSpacing.S2)) {

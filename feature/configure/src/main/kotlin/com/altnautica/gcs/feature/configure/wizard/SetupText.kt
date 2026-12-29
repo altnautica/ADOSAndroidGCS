@@ -44,6 +44,23 @@ fun SetupText.label(key: String, prefix: String, args: Map<String, String> = emp
     return format(prefixed, args).takeIf { it != prefixed } ?: key
 }
 
+/** The label of a step result: its own (`setup.result.<key>`), else that of the input it came from (`setup.input.<key>`), else the bare key. */
+fun SetupText.resultLabel(key: String): String =
+    label(key, RESULT_PREFIX).takeIf { it != key } ?: label(key, INPUT_PREFIX)
+
+/** A step result's value as text: the option's name when the operator picked it from a list ("Quad"), else the value. */
+fun SetupText.resultValue(key: String, v: JsonElement): String = inputOption(key, v) ?: v.displayText()
+
+/** The name of option [v] of input [key], or null when it has none. The engine sends whole numbers as `1.0`; the strings name them `1`. */
+internal fun SetupText.inputOption(key: String, v: JsonElement): String? =
+    (v as? JsonPrimitive)?.let { known("$INPUT_PREFIX$key.${it.displayText()}") }
+
+/** The spec's text for [key], or null when the strings do not have it. */
+internal fun SetupText.known(key: String): String? = format(key, emptyMap()).takeIf { it != key }
+
+private const val RESULT_PREFIX = "setup.result."
+private const val INPUT_PREFIX = "setup.input."
+
 /** A live or result value as text; a string value that is itself a setup key (`setup.question.…`) resolves to its string. */
 fun SetupText.value(v: JsonElement, args: Map<String, String> = emptyMap()): String {
     val p = v as? JsonPrimitive

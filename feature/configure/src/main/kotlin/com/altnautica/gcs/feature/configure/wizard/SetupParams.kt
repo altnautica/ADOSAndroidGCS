@@ -86,8 +86,5 @@ internal fun ParamTable(step: String, rows: List<SetupParamRow>, modifier: Modif
     }
 }
 
-/** The spec's text for [key], or null when the strings do not have it. */
-private fun SetupText.known(key: String): String? = format(key, emptyMap()).takeIf { it != key }
-
 /** A row the write leaves as it is reads at this opacity. */
 private const val UNCHANGED_ALPHA = 0.5f

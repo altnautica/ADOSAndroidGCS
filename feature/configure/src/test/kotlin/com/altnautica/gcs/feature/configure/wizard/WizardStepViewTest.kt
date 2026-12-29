@@ -54,6 +54,8 @@ class WizardStepViewTest {
         "setup.ados_profile.param.AVOID_ENABLE" to "Backstop: proximity stop (2)",
         "setup.ados_profile.param.OA_TYPE" to "Flight controller path planning off (0)",
         "setup.result.applied" to "Written",
+        "setup.input.frame_class" to "Frame class",
+        "setup.input.frame_class.1" to "Quad",
     )
     private val text = SetupText { key, args -> strings[key]?.let { s -> args.entries.fold(s) { t, (k, v) -> t.replace("{$k}", v) } } ?: key }
 
@@ -148,7 +150,7 @@ class WizardStepViewTest {
         show(
             step(
                 emptyList(),
-                result = JsonObject(mapOf("gains_after" to JsonPrimitive("0.12"), "tested" to JsonPrimitive(4))),
+                result = JsonObject(mapOf("gains_after" to JsonPrimitive("0.12"), "tested" to JsonPrimitive(4), "frame_class" to JsonPrimitive(1.0))),
                 state = SetupStepState.Done,
             ),
         )
@@ -157,6 +159,9 @@ class WizardStepViewTest {
         compose.onNodeWithText("0.12").assertExists()
         compose.onNodeWithText("tested").assertExists()
         compose.onNodeWithText("4").assertExists()
+        // Without a result text, the input's own words name the value.
+        compose.onNodeWithText("Frame class").assertExists()
+        compose.onNodeWithText("Quad").assertExists()
     }
 
     @Test

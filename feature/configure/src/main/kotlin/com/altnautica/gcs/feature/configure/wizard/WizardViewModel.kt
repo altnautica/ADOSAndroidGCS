@@ -123,7 +123,7 @@ class WizardViewModel internal constructor(
             agent = resolved?.let { it.session != null },
             setup = snapshot ?: SetupSnapshotState(),
             focus = f,
-            flags = SetupOverview.readinessFlags(items),
+            flags = SetupOverview.readinessFlags(items, text),
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, WizardUiState())
 

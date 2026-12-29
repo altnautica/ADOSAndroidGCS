@@ -43,8 +43,11 @@ class SetupRefinementsTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val strings = mapOf("setup.action.abort" to "Abort", "setup.overview.continue" to "Continue setup")
-    private val text = SetupText { key, _ -> strings[key] ?: key }
+    private val strings = mapOf(
+        "setup.action.abort" to "Abort", "setup.overview.continue" to "Continue setup",
+        "setup.overview.setting_to_change" to "1 setting to change", "setup.overview.settings_to_change" to "{n} settings to change",
+    )
+    private val text = SetupText { key, args -> strings[key]?.let { s -> args.entries.fold(s) { t, (k, v) -> t.replace("{$k}", v) } } ?: key }
 
     private fun step(id: String, state: SetupStepState, wizard: String = "ground", blockers: List<String> = emptyList()) =
         SetupStep(wizard, id, "setup.$id.title", state = state, blockers = blockers)
@@ -100,11 +103,15 @@ class SetupRefinementsTest {
                 fix = ReadinessFix.ApplyProfile,
             ),
             ReadinessItem("firmware", ok = false, severity = ReadinessSeverity.Warn, msg = "Firmware unknown", fix = ReadinessFix.SetupStep("battery")),
+            ReadinessItem(
+                "compass", ok = false, severity = ReadinessSeverity.Warn, msg = "Compass off",
+                params = listOf(ParamDiff("COMPASS_USE", 0.0, "1")), fix = ReadinessFix.SetupStep("compass"),
+            ),
             ReadinessItem("flow", ok = false, severity = ReadinessSeverity.Warn, msg = "No flow", fix = ReadinessFix.Settings("sensors")),
             ReadinessItem("position", ok = true, severity = ReadinessSeverity.Block, msg = "ok", fix = ReadinessFix.SetupStep("frame")),
         )
-        val flags = SetupOverview.readinessFlags(readiness)
-        assertEquals(mapOf("ados_profile" to "MAV_GCS_SYSID 255 → 1 · PRX1_TYPE — → 2", "battery" to "Firmware unknown"), flags)
+        val flags = SetupOverview.readinessFlags(readiness, text)
+        assertEquals(mapOf("ados_profile" to "2 settings to change", "battery" to "Firmware unknown", "compass" to "1 setting to change"), flags)
 
         val wizard = SetupWizard(
             "ground",

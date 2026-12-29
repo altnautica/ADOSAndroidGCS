@@ -56,6 +56,11 @@ app's `versionName`.
 - **Navigation source.** With the EKF parameters unread and no Navigation
   report, a relative position reads EXT NAV, as on the other surfaces.
 
+- **Aircraft setup reads in words.** A card says how many settings it would
+  change instead of listing part of their parameter names, results name the
+  choice ("Frame class: Quad"), and a plane or VTOL gets plane pictures in
+  its calibration steps.
+
 ## [0.9.0] - 2026-11-30
 
 - **Agent contract from the agent's own definitions.** The agent client reads

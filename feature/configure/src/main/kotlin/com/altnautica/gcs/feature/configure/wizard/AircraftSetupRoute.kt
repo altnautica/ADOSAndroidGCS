@@ -267,7 +267,8 @@ private fun WizardOverview(state: WizardUiState, wizard: SetupWizard, actions: S
         },
     )
     val (done, total) = SetupOverview.progress(wizard)
-    if (total > 0) {
+    // A vehicle the setup never supports has no steps to count.
+    if (total > 0 && "setup.blocker.unsupported_firmware" !in wizard.blockers) {
         Text(text.format("setup.overview.progress", mapOf("done" to done.toString(), "total" to total.toString())), color = colors.fgPrimary)
         LinearProgressIndicator(progress = { done.toFloat() / total }, modifier = Modifier.fillMaxWidth().testTag("setup-progress-$id"))
     }

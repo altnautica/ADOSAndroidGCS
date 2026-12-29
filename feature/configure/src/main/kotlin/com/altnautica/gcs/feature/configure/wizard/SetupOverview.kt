@@ -99,10 +99,10 @@ object SetupOverview {
 
     /**
      * The setup steps the flight controller's readiness says need fixing now, each with what is
-     * wrong: its parameter rows as `NAME have → want`, else the item's message. An
-     * `apply_profile` fix flags the ADOS profile step, a `setup_step` fix its step.
+     * wrong: how many settings to change when it has parameter rows (the step lists them), else
+     * the item's message. An `apply_profile` fix flags the ADOS profile step, a `setup_step` fix its step.
      */
-    fun readinessFlags(readiness: List<ReadinessItem>): Map<String, String> {
+    fun readinessFlags(readiness: List<ReadinessItem>, text: SetupText): Map<String, String> {
         val flags = linkedMapOf<String, String>()
         for (r in readiness) {
             if (r.ok) continue
@@ -112,8 +112,11 @@ object SetupOverview {
                 else -> null
             } ?: continue
             if (step in flags) continue
-            val rows = r.params.map { p -> "${p.name} ${p.have?.let { JsonPrimitive(it).displayText() } ?: "—"} → ${p.want}" }
-            flags[step] = if (rows.isNotEmpty()) rows.joinToString(" · ") else r.msg
+            flags[step] = when (val n = r.params.size) {
+                0 -> r.msg
+                1 -> text.format("setup.overview.setting_to_change", emptyMap())
+                else -> text.format("setup.overview.settings_to_change", mapOf("n" to n.toString()))
+            }
         }
         return flags
     }
@@ -182,10 +185,10 @@ object SetupOverview {
             for ((k, v) in s.result.orEmpty()) {
                 val p = v as? JsonPrimitive ?: continue
                 if (p is JsonNull) continue
-                val option = "setup.input.$k.${p.content}"
+                val option = text.inputOption(k, p)
                 val summaryKey = "setup.summary.$k"
                 when {
-                    text.format(option, emptyMap()) != option -> parts += text.format(option, emptyMap())
+                    option != null -> parts += option
                     text.format(summaryKey, emptyMap()) != summaryKey -> parts += text.format(summaryKey, mapOf("v" to p.displayText()))
                 }
             }

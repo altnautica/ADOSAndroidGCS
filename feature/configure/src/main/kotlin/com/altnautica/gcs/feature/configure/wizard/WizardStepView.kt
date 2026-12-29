@@ -78,9 +78,8 @@ internal fun shownActions(step: SetupStep): List<SetupAction> {
         .sortedBy { if (it.id == lead) 0 else 1 }
 }
 
-/** The engine sends bare live and result keys (`pose`, `gains_after`); their labels live under these prefixes. */
+/** The engine sends bare live keys (`pose`); their labels live under this prefix. */
 private const val LIVE_PREFIX = "setup.live."
-private const val RESULT_PREFIX = "setup.result."
 
 /**
  * One setup step rendered from its schema: title, body, illustration, progress ring,
@@ -271,8 +270,8 @@ fun ResultCard(result: JsonObject, modifier: Modifier = Modifier) {
         Text(stringResource(R.string.cfg_setup_results), style = MaterialTheme.typography.titleSmall, color = colors.fgPrimary)
         SetupOverview.resultRows(result).forEach { (key, value) ->
             Row(Modifier.fillMaxWidth()) {
-                Text(text.label(key, RESULT_PREFIX), Modifier.weight(1f), color = colors.fgSecondary, style = MaterialTheme.typography.bodyMedium)
-                Text(value.displayText(), color = colors.fgPrimary, style = MaterialTheme.typography.bodyMedium)
+                Text(text.resultLabel(key), Modifier.weight(1f), color = colors.fgSecondary, style = MaterialTheme.typography.bodyMedium)
+                Text(text.resultValue(key, value), color = colors.fgPrimary, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
