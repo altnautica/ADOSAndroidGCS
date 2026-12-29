@@ -3,7 +3,29 @@
 All notable changes to ADOS Android GCS are recorded here. Versions follow the
 app's `versionName`.
 
-## [Unreleased]
+## [0.10.0] - 2026-12-29
+
+- **Update everything together.** This version matches ADOS Drone Agent
+  0.129.2. Update the phone, the ground station and the drones together.
+  Through an older ground station a command could reach another drone, so
+  the app does not fly through one and asks you to update it. It also says
+  when a drone's software is too old to take commands over the radio.
+
+- **Cloud sign-in is gone, Tailscale takes its place.** The cloud account,
+  its queued commands and its video relay are removed. "Remote (Tailscale)"
+  under Add vehicle reaches a node from anywhere at its tailnet address, and
+  the node's settings can install, connect and publish Tailscale. Add nodes
+  that you reached only through the cloud account again.
+
+- **Pairing without a code.** Pairing codes are removed: pick the node on the
+  network or enter its address. A node shared from another ground control
+  station is added from its share link.
+
+- **Radio transmitters as controllers.** An EdgeTX or OpenTX radio in USB
+  joystick mode drives the sticks, and its switches arm, disarm, return home,
+  pause and, held for three seconds, stop the motors. Channel order, reverse
+  and the switch channels are set under Controls. The arm switch is refused
+  until the throttle is centred.
 
 - **A fleet behind one ground station.** The app lists every drone of a
   paired ground station, over its hotspot or its radio, and plays each one's
@@ -13,6 +35,14 @@ app's `versionName`.
 - **The fleet router.** When a ground station runs its fleet over a Wi-Fi
   router, its Network page shows the router's name, the station's address on
   it and any problem. Drones on it show "Router" as their link.
+
+- **Removing a drone.** A drone is removed from its ground station on the
+  station's page. One that did not confirm keeps its slot reserved until you
+  release it, so no new drone answers to the same slot.
+
+- **The station's radio and access points.** A ground station's page shows
+  whether its radio runs on the kernel driver or the userspace driver, what
+  carries its mesh, and each access point's channel and number of drones.
 
 - **Which drone gets the command.** Sticks and flight actions sent through a
   ground station name their drone. The station's own controls can be put on a
